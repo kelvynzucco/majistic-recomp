@@ -11,9 +11,12 @@
 #include <rex/system/gpu_plugin.h>
 #include <rex/ui/keybinds.h>
 #include <rex/cvar.h>
+#include <rex/input/input_system.h>
+#include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/perf/counter.h>
 #include <rex/logging.h>
 #include <rex/ui/window.h>
+#include <atomic>
 #include <stdexcept>
 #include <string>
 #include <fstream>
@@ -295,6 +298,22 @@ class MajinApp : public rex::ReXApp {
   void OnPostSetup() override {
     if (runtime()) {
       majin::InstallVulkanHooks(runtime()->graphics_system());
+      if (auto* input_sys =
+              static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
+        input_sys->SetActiveCallback([this]() {
+          if (window() && !window()->HasFocus() && !rex::input::PadsWithoutFocus()) {
+            return false;
+          }
+          if (ingame_menu_open_.load(std::memory_order_acquire)) {
+            return false;
+          }
+          auto* drawer = imgui_drawer();
+          if (!drawer || !drawer->HasDialogs()) {
+            return true;
+          }
+          return !drawer->GetIO().WantCaptureMouse;
+        });
+      }
     }
   }
 
@@ -419,6 +438,8 @@ class MajinApp : public rex::ReXApp {
 
   rex::ui::ImGuiDrawer* imgui_drawer_ = nullptr;
   std::unique_ptr<majin::InGameMenuDialog> ingame_menu_;
+  std::atomic<bool> ingame_menu_open_{false};
+  bool input_blocker_held_ = false;
 
   void ToggleInGameMenu() {
     if (ingame_menu_) {
@@ -430,6 +451,17 @@ class MajinApp : public rex::ReXApp {
 
   void OpenInGameMenu() {
     if (!imgui_drawer_ || ingame_menu_) return;
+    ingame_menu_open_.store(true, std::memory_order_release);
+    rex::input::mnk::SetMouseLookActive(false);
+    if (runtime() && runtime()->input_system() && !input_blocker_held_) {
+      auto* input_sys =
+          static_cast<rex::input::InputSystem*>(runtime()->input_system());
+      // Run one poll before adding the UI input blocker so MnkInputDriver sees
+      // is_active() == false and queues relative mouse/cursor release.
+      input_sys->GetStateForUI(0, nullptr);
+      input_sys->AddUIInputBlocker();
+      input_blocker_held_ = true;
+    }
     ingame_menu_ = std::make_unique<majin::InGameMenuDialog>(
         imgui_drawer_,
         [this] { CloseInGameMenu(); },
@@ -450,6 +482,18 @@ class MajinApp : public rex::ReXApp {
   void CloseInGameMenu() {
     if (!ingame_menu_) return;
     ingame_menu_.reset();
+    ingame_menu_open_.store(false, std::memory_order_release);
+    rex::input::mnk::SetMouseLookActive(true);
+    if (input_blocker_held_ && runtime() && runtime()->input_system()) {
+      auto* input_sys =
+          static_cast<rex::input::InputSystem*>(runtime()->input_system());
+      input_sys->RemoveUIInputBlocker();
+      input_blocker_held_ = false;
+    }
+  }
+
+  void OnShutdown() override {
+    CloseInGameMenu();
   }
 
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {

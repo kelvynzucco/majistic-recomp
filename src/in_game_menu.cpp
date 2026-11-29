@@ -19,6 +19,7 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 REXCVAR_DEFINE_BOOL(majin_dev_mode, false, "Majin/UI",
@@ -293,6 +294,50 @@ void ApplyLiveFpsLimit(int32_t fps_limit) {
   rex::cvar::SetFlagByName("majin_60fps", (fps_limit == 0 || fps_limit > 30) ? "true" : "false");
 }
 
+void ApplyMajinInputMode(bool keyboard_mouse) {
+  if (keyboard_mouse) {
+    static constexpr std::pair<const char*, const char*> kDefaultBindings[] = {
+        {"keybind_a", "Space,Shift+Space"},
+        {"keybind_b", "E,Shift+E,Shift+Shift"},
+        {"keybind_x", "LMB,Shift+LMB"},
+        {"keybind_y", "R,Shift+R"},
+        {"keybind_left_trigger", "Q,Shift+Q"},
+        {"keybind_right_trigger", "RMB,Shift+RMB"},
+        {"keybind_left_shoulder", "F,Shift+F"},
+        {"keybind_right_shoulder", "C,Shift+C"},
+        {"keybind_lstick_up", "W,Shift+W"},
+        {"keybind_lstick_down", "S,Shift+S"},
+        {"keybind_lstick_left", "A,Shift+A"},
+        {"keybind_lstick_right", "D,Shift+D"},
+        {"keybind_lstick_press", "V,Shift+V"},
+        {"keybind_rstick_up", "I,Shift+I"},
+        {"keybind_rstick_down", "K,Shift+K"},
+        {"keybind_rstick_left", "J,Shift+J"},
+        {"keybind_rstick_right", "L,Shift+L"},
+        {"keybind_rstick_press", "MMB,Shift+MMB"},
+        {"keybind_dpad_up", "Up,Shift+Up"},
+        {"keybind_dpad_down", "Down,Shift+Down"},
+        {"keybind_dpad_left", "Left,Shift+Left"},
+        {"keybind_dpad_right", "Right,Shift+Right"},
+        {"keybind_start", "Return,Shift+Return"},
+        {"keybind_back", "Tab,Shift+Tab"},
+        {"keybind_guide", "None"},
+    };
+    for (const auto& [flag, value] : kDefaultBindings) {
+      if (rex::cvar::GetFlagSource(flag) == rex::cvar::Source::kDefault) {
+        rex::cvar::SetFlagByName(flag, value);
+      }
+    }
+    rex::cvar::SetFlagByName("mnk_mode", "true");
+    rex::cvar::SetFlagByName("mnk_mouse", "true");
+    REXLOG_INFO("[InGameMenu] Switched input mode to Keyboard & Mouse.");
+  } else {
+    rex::cvar::SetFlagByName("mnk_mode", "false");
+    rex::cvar::SetFlagByName("mnk_mouse", "false");
+    REXLOG_INFO("[InGameMenu] Switched input mode to Controller (Gamepad).");
+  }
+}
+
 // Persisted across menu open/close during a play session.
 // Opens fullscreen by default; switching to windowed mode remembers position & size.
 struct OverlayWindowState {
@@ -455,6 +500,7 @@ bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
     foliage_alpha_mode = rex::cvar::Query<std::string>("majin_foliage_alpha_mode");
   }
   const std::string upscaler = rex::cvar::Query<std::string>("present_effect");
+  const bool mnk_enabled = rex::cvar::Query<bool>("mnk_mode");
   const double mouse_sens = rex::cvar::Query<double>("mnk_sensitivity");
   const double fov_scale = rex::cvar::Query<double>("majin_fov_scale");
   const double draw_distance_scale = rex::cvar::Query<double>("majin_draw_distance_scale");
@@ -560,6 +606,7 @@ bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
   ReplaceJsonField(json, "Upscaler", "\"" + upscaler + "\"");
   ReplaceJsonField(json, "CasSharpness", cas_buf);
   ReplaceJsonField(json, "FsrReduction", fsr_buf);
+  ReplaceJsonField(json, "InputMode", mnk_enabled ? "\"KeyboardMouse\"" : "\"Controller\"");
   ReplaceJsonField(json, "MouseSensitivity", sens_buf);
   ReplaceJsonField(json, "FovScale", fov_buf);
   ReplaceJsonField(json, "DrawDistanceScale", draw_dist_buf);
@@ -1725,9 +1772,32 @@ void InGameMenuDialog::DrawAtmosphereTab() {
 
 void InGameMenuDialog::DrawControlsTab() {
   DrawTabPageHeader(ICON_SOLAR_GAMEPAD, "Controls",
-                    "Mouse and keyboard camera input adjustments.");
+                    "Switch between Gamepad and Keyboard & Mouse input and tune camera sensitivity.");
 
   if (BeginCard("CardControlsInput", "INPUT", ICON_SOLAR_GAMEPAD)) {
+    const bool mnk_enabled = rex::cvar::Query<bool>("mnk_mode");
+    int input_mode_idx = mnk_enabled ? 1 : 0;
+    const char* input_mode_items[] = {"Controller (Gamepad)", "Keyboard & Mouse"};
+
+    DrawControlLabel("Input Mode");
+    if (mnk_enabled) {
+      DrawExperimentalBadge();
+    }
+    ImGui::SetNextItemWidth(ControlWidth(320.0f));
+    if (ImGui::Combo("##InputMode", &input_mode_idx, input_mode_items,
+                     IM_ARRAYSIZE(input_mode_items))) {
+      ApplyMajinInputMode(input_mode_idx == 1);
+    }
+    DrawHintText(
+        "Switches live between Gamepad and Keyboard & Mouse controls. Takes effect immediately "
+        "when you resume gameplay.");
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Spacing();
+
+    const bool active_mnk = rex::cvar::Query<bool>("mnk_mode");
+    ImGui::BeginDisabled(!active_mnk);
     float mouse_sens = static_cast<float>(rex::cvar::Query<double>("mnk_sensitivity"));
     DrawControlLabel("Mouse Sensitivity");
     DrawExperimentalBadge();
@@ -1738,6 +1808,7 @@ void InGameMenuDialog::DrawControlsTab() {
       rex::cvar::SetFlagByName("mnk_sensitivity", buf);
     }
     DrawHintText("Camera look sensitivity when playing with Keyboard & Mouse.");
+    ImGui::EndDisabled();
   }
   EndCard();
 }

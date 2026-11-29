@@ -6,6 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde::{Deserialize, Serialize};
 use tauri::{Emitter, Manager};
 
+mod achievements;
 mod prebuild;
 mod saves;
 pub mod updater;
@@ -2433,6 +2434,7 @@ pub fn run() {
             saves::pick_and_inspect_savistic,
             saves::import_save_profile,
             saves::open_saves_folder,
+            saves::get_profile_achievements,
             updater::consume_clean_update_notice
         ])
         .run(tauri::generate_context!())

@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use crate::achievements;
 use crate::{get_project_root, load_settings_internal as load_settings, save_settings_internal as save_settings, Settings};
 
 pub const DEFAULT_PROFILE_ID: &str = "default";
@@ -42,6 +43,7 @@ pub struct SaveProfileInfo {
     pub is_active: bool,
     pub created_at: String,
     pub last_modified: Option<String>,
+    pub last_modified_ms: u64,
     pub save_slot_count: usize,
     pub has_save_data: bool,
     pub has_achievements: bool,
@@ -115,6 +117,32 @@ pub struct ImportSaveResult {
     pub settings: Option<Settings>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AchievementDisplayItem {
+    pub id: u32,
+    pub label: String,
+    pub description: String,
+    pub gamerscore: u32,
+    pub image_id: u32,
+    pub unlocked: bool,
+    pub unlocked_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileAchievementsView {
+    pub catalog_available: bool,
+    pub profile_id: String,
+    pub profile_name: String,
+    pub unlocked_count: usize,
+    pub total_count: usize,
+    pub earned_gamerscore: u32,
+    pub total_gamerscore: u32,
+    pub icons: HashMap<u32, String>,
+    pub achievements: Vec<AchievementDisplayItem>,
+}
+
 fn format_bytes(bytes: u64) -> String {
     if bytes < 1024 {
         format!("{} B", bytes)
@@ -141,18 +169,22 @@ fn is_valid_profile_id(id: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
-fn resolve_runtime_root_from(root: &Path, settings: &Settings) -> PathBuf {
+fn resolve_game_data_dir_from(root: &Path, settings: &Settings) -> PathBuf {
     let folder_name = if settings.game_data_root.trim().is_empty() {
         "game-data".to_string()
     } else {
         settings.game_data_root.trim().to_string()
     };
 
-    let game_data_dir = if Path::new(&folder_name).is_absolute() {
+    if Path::new(&folder_name).is_absolute() {
         PathBuf::from(&folder_name)
     } else {
         root.join(&folder_name)
-    };
+    }
+}
+
+fn resolve_runtime_root_from(root: &Path, settings: &Settings) -> PathBuf {
+    let game_data_dir = resolve_game_data_dir_from(root, settings);
 
     let primary = game_data_dir.join("runtime");
     if primary.exists() {
@@ -496,6 +528,13 @@ fn build_profile_info(runtime_root: &Path, rec: &SaveProfileRecord, active_id: &
         dt.format("%Y-%m-%d %H:%M").to_string()
     });
 
+    let last_modified_ms = stats
+        .latest_modified
+        .or_else(|| fs::metadata(&dir).ok().and_then(|m| m.modified().ok()))
+        .and_then(|st| st.duration_since(UNIX_EPOCH).ok())
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+
     SaveProfileInfo {
         id: rec.id.clone(),
         name: rec.name.clone(),
@@ -503,6 +542,7 @@ fn build_profile_info(runtime_root: &Path, rec: &SaveProfileRecord, active_id: &
         is_active: rec.id == active_id,
         created_at: rec.created_at.clone(),
         last_modified,
+        last_modified_ms,
         save_slot_count: stats.save_slot_count,
         has_save_data: stats.save_slot_count > 0,
         has_achievements: stats.has_achievements,
@@ -1361,6 +1401,107 @@ pub fn open_saves_folder(profile_id: Option<String>) -> Result<(), String> {
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub fn get_profile_achievements(profile_id: String) -> Result<ProfileAchievementsView, String> {
+    if !is_valid_profile_id(&profile_id) {
+        return Err(format!("Invalid save profile ID: '{}'", profile_id));
+    }
+
+    let root = get_project_root();
+    let settings = load_settings().unwrap_or_default();
+    let runtime_root = resolve_runtime_root_from(&root, &settings);
+    let game_data_dir = resolve_game_data_dir_from(&root, &settings);
+    let registry = load_or_init_registry(&runtime_root, Some(&settings.active_save_profile))?;
+
+    let profile_name = registry
+        .profiles
+        .iter()
+        .find(|p| p.id == profile_id)
+        .map(|p| p.name.clone())
+        .ok_or_else(|| format!("Save profile '{}' not found.", profile_id))?;
+
+    let dir = profile_dir(&runtime_root, &profile_id)?;
+    let toml_path = dir
+        .join("achievements")
+        .join(format!("{}.toml", TITLE_ID));
+
+    let unlocked_map = fs::read_to_string(&toml_path)
+        .map(|text| achievements::parse_unlocked_toml(&text))
+        .unwrap_or_default();
+
+    if let Some(catalog) = achievements::load_achievement_catalog(&game_data_dir, &settings.language) {
+        let mut unlocked_count = 0usize;
+        let mut earned_gamerscore = 0u32;
+        let mut total_gamerscore = 0u32;
+        let mut items = Vec::with_capacity(catalog.items.len());
+
+        for entry in catalog.items {
+            total_gamerscore = total_gamerscore.saturating_add(entry.gamerscore);
+            let unlock_ft = unlocked_map.get(&entry.id).copied();
+            let unlocked = unlock_ft.is_some();
+            if unlocked {
+                unlocked_count += 1;
+                earned_gamerscore = earned_gamerscore.saturating_add(entry.gamerscore);
+            }
+            let description = if unlocked {
+                entry.description
+            } else {
+                entry.unachieved_description
+            };
+            items.push(AchievementDisplayItem {
+                id: entry.id,
+                label: entry.label,
+                description,
+                gamerscore: entry.gamerscore,
+                image_id: entry.image_id,
+                unlocked,
+                unlocked_at: unlock_ft.and_then(achievements::format_filetime),
+            });
+        }
+
+        let total_count = items.len();
+        return Ok(ProfileAchievementsView {
+            catalog_available: true,
+            profile_id,
+            profile_name,
+            unlocked_count,
+            total_count,
+            earned_gamerscore,
+            total_gamerscore,
+            icons: catalog.icons,
+            achievements: items,
+        });
+    }
+
+    // Fallback when default.xex is not extracted yet
+    let mut ids: Vec<u32> = unlocked_map.keys().copied().collect();
+    ids.sort_unstable();
+    let items: Vec<AchievementDisplayItem> = ids
+        .into_iter()
+        .map(|id| AchievementDisplayItem {
+            id,
+            label: format!("Achievement #{}", id),
+            description: "Install the game to load achievement details.".into(),
+            gamerscore: 0,
+            image_id: 0,
+            unlocked: true,
+            unlocked_at: unlocked_map.get(&id).copied().and_then(achievements::format_filetime),
+        })
+        .collect();
+
+    Ok(ProfileAchievementsView {
+        catalog_available: false,
+        profile_id,
+        profile_name,
+        unlocked_count: items.len(),
+        total_count: items.len(),
+        earned_gamerscore: 0,
+        total_gamerscore: 0,
+        icons: HashMap::new(),
+        achievements: items,
+    })
 }
 
 #[cfg(test)]

@@ -17,25 +17,25 @@
       <!-- Custom Application Top Bar / Titlebar -->
       <header
         id="appHeader"
-        class="px-4 py-[22px] flex items-center justify-between bg-darkCard/80 backdrop-blur-sm shrink-0 select-none cursor-default rounded-t-xl"
+        class="px-4 py-3 flex items-center justify-between bg-darkCard/80 backdrop-blur-sm shrink-0 select-none cursor-default rounded-t-xl"
       >
         <!-- Left: Logo, Version & Update Button (Draggable) -->
         <div class="flex items-center gap-3 select-none">
           <img
             src="/logo.png"
             alt="Majistic Recomp"
-            class="h-12 w-auto object-contain pointer-events-none select-none"
+            class="h-10 w-auto object-contain pointer-events-none select-none"
           />
           <div class="flex items-center gap-2">
             <span
               id="appVersionBadge"
-              class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-sky-950/70 text-sky-400 border border-sky-800/80 text-xs font-normal select-none"
+              class="ui-tag ui-tag-md bg-sky-950/70 text-sky-400 font-normal"
               >v0.1.5</span
             >
 
             <span
               id="devModeBadge"
-              class="hidden inline-flex items-center justify-center px-2 py-1 rounded-lg bg-amber-950/80 text-amber-300 border border-amber-800/60 text-[10px] font-mono font-bold tracking-wider select-none"
+              class="hidden ui-tag ui-tag-md bg-amber-950/80 text-amber-300 text-[10px] font-mono font-bold tracking-wider"
               >DEV</span
             >
 
@@ -43,7 +43,7 @@
               id="btnCheckUpdates"
               type="button"
               title="Check for updates"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-darkControl/80 hover:bg-darkControl text-slate-300 hover:text-white border border-darkBorder/60 hover:border-darkBorder text-xs font-normal transition-all select-none cursor-pointer focus:outline-none"
+              class="inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-darkControl/80 hover:bg-darkControl text-slate-300 hover:text-white text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none"
             >
               <svg
                 id="updateBtnIcon"
@@ -61,7 +61,7 @@
                   d="M20.8411 10.4666C20.5489 10.1778 20.0788 10.1778 19.7867 10.4666L18.1004 12.1333C17.8841 12.3471 17.8183 12.6703 17.9339 12.9517C18.0495 13.233 18.3235 13.4167 18.6277 13.4167H19.5268C19.1455 17.2462 15.8759 20.25 11.8827 20.25C9.10023 20.25 6.66583 18.7903 5.31793 16.6061C5.10039 16.2536 4.6383 16.1442 4.2858 16.3618C3.93331 16.5793 3.8239 17.0414 4.04143 17.3939C5.65404 20.007 8.56403 21.75 11.8827 21.75C16.6906 21.75 20.6474 18.0892 21.0331 13.4167H22.0001C22.3043 13.4167 22.5783 13.233 22.6939 12.9517C22.8094 12.6703 22.7437 12.3471 22.5273 12.1333L20.8411 10.4666Z"
                 />
               </svg>
-              <span id="btnCheckUpdatesText">Check for Updates</span>
+              <span id="btnCheckUpdatesText">Updates</span>
             </button>
           </div>
         </div>
@@ -72,7 +72,7 @@
             <!-- Status Badge (Game Ready / Setup Required) -->
             <div
               id="gameStatusBadge"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-normal border bg-amber-950/60 text-amber-300 border-amber-800/80 select-none"
+              class="ui-tag ui-tag-md gap-1.5 bg-amber-950/60 text-amber-300 font-normal"
             >
               <span
                 class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"
@@ -88,7 +88,7 @@
               rel="noopener noreferrer"
               title="Buy Me a Coffee"
               aria-label="Buy Me a Coffee"
-              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-950/50 hover:bg-amber-900/70 text-amber-400 hover:text-amber-300 border border-amber-800/60 hover:border-amber-600 text-xs font-normal transition-all select-none cursor-pointer focus:outline-none"
+              class="inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-amber-950/50 hover:bg-amber-900/70 text-amber-400 hover:text-amber-300 text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none"
             >
               <svg
                 class="w-3.5 h-3.5 shrink-0"
@@ -210,13 +210,12 @@
       <!-- Middle Workspace: Vertical Sidebar Navigation + Main Content Area -->
       <div class="flex-1 flex min-h-0 overflow-hidden">
         <!-- Vertical Sidebar Tabs -->
-        <aside
-          class="w-56 shrink-0 border-r border-darkBorder bg-darkCard/30 flex flex-col p-3 pt-4 gap-2 select-none overflow-y-auto"
-        >
-          <button
+        <aside class="w-52 shrink-0 border-r border-darkBorder bg-darkCard/30 flex flex-col p-3 gap-1 select-none overflow-y-auto">
+<div class="nav-group">Settings</div>
+<button
             id="tabBtnGraphics"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold bg-[#6da712]/20 text-[#b5de63] transition-all duration-200 cursor-pointer shadow-sm text-left"
+            class="nav-btn nav-btn-active"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -233,57 +232,12 @@
                 d="M10 2H14C17.7712 2 19.6569 2 20.8284 3.17157C22 4.34315 22 6.22876 22 10V11C22 11.5516 22 12.0494 21.9935 12.5H2.00652C2 12.0494 2 11.5516 2 11V10C2 6.22876 2 4.34315 3.17157 3.17157C4.34315 2 6.22876 2 10 2Z"
               />
             </svg>
-            <span>Graphics</span>
+            <span class="flex-1">Graphics</span>
           </button>
-          <button
-            id="tabBtnShadow"
-            type="button"
-            data-dev-only
-            class="hidden w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
-          >
-            <svg
-              class="w-5 h-5 shrink-0"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path
-                fill="currentColor"
-                fill-rule="evenodd"
-                clip-rule="evenodd"
-                d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12 18.5C15.5899 18.5 18.5 15.5899 18.5 12C18.5 8.41015 15.5899 5.5 12 5.5V18.5Z"
-              />
-            </svg>
-            <span class="flex-1">Shadow</span>
-          </button>
-          <button
-            id="tabBtnAtmosphere"
-            type="button"
-            data-dev-only
-            class="hidden w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
-          >
-            <svg
-              class="w-5 h-5 shrink-0"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="currentColor"
-            >
-              <path d="M12 2C12.4142 2 12.75 2.33579 12.75 2.75V4.25C12.75 4.66421 12.4142 5 12 5C11.5858 5 11.25 4.66421 11.25 4.25V2.75C11.25 2.33579 11.5858 2 12 2Z" />
-              <path d="M4.92893 4.92893C5.22183 4.63604 5.6967 4.63604 5.98959 4.92893L7.05025 5.98959C7.34315 6.28249 7.34315 6.75736 7.05025 7.05025C6.75736 7.34315 6.28249 7.34315 5.98959 7.05025L4.92893 5.98959C4.63604 5.6967 4.63604 5.22183 4.92893 4.92893Z" />
-              <path d="M19.0711 4.92893C19.364 5.22183 19.364 5.6967 19.0711 5.98959L18.0104 7.05025C17.7175 7.34315 17.2426 7.34315 16.9497 7.05025C16.6569 6.75736 16.6569 6.28249 16.9497 5.98959L18.0104 4.92893C18.3033 4.63604 18.7782 4.63604 19.0711 4.92893Z" />
-              <path d="M2 12C2 11.5858 2.33579 11.25 2.75 11.25H4.25C4.66421 11.25 5 11.5858 5 12C5 12.4142 4.66421 12.75 4.25 12.75H2.75C2.33579 12.75 2 12.4142 2 12Z" />
-              <path d="M19 12C19 11.5858 19.3358 11.25 19.75 11.25H21.25C21.6642 11.25 22 11.5858 22 12C22 12.4142 21.6642 12.75 21.25 12.75H19.75C19.3358 12.75 19 12.4142 19 12Z" />
-              <path d="M6.5 13C6.5 9.96243 8.96243 7.5 12 7.5C15.0376 7.5 17.5 9.96243 17.5 13H6.5Z" />
-              <path d="M4 15.25C3.58579 15.25 3.25 15.5858 3.25 16C3.25 16.4142 3.58579 16.75 4 16.75H20C20.4142 16.75 20.75 16.4142 20.75 16C20.75 15.5858 20.4142 15.25 20 15.25H4Z" />
-              <path d="M6 18.25C5.58579 18.25 5.25 18.5858 5.25 19C5.25 19.4142 5.58579 19.75 6 19.75H18C18.4142 19.75 18.75 19.4142 18.75 19C18.75 18.5858 18.4142 18.25 18 18.25H6Z" />
-              <path d="M9 21.25C8.58579 21.25 8.25 21.5858 8.25 22C8.25 22.4142 8.58579 22.75 9 22.75H15C15.4142 22.75 15.75 22.4142 15.75 22C15.75 21.5858 15.4142 21.25 15 21.25H9Z" />
-            </svg>
-            <span class="flex-1">Atmosphere</span>
-          </button>
-          <button
+<button
             id="tabBtnControls"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -298,12 +252,12 @@
                 clip-rule="evenodd"
               />
             </svg>
-            <span>Controls</span>
+            <span class="flex-1">Controls</span>
           </button>
-          <button
+<button
             id="tabBtnFixes"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -318,12 +272,12 @@
                 clip-rule="evenodd"
               />
             </svg>
-            <span>Fixes &amp; Patches</span>
+            <span class="flex-1">Gameplay</span>
           </button>
-          <button
+<button
             id="tabBtnPreferences"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -338,12 +292,13 @@
                 d="M14.2788 2.15224C13.9085 2 13.439 2 12.5 2H11.5C10.561 2 10.0915 2 9.72122 2.15224C9.22756 2.35523 8.83534 2.74458 8.63087 3.23463C8.53226 3.47096 8.49469 3.74609 8.48105 4.09567C8.45985 4.63911 8.17737 5.14074 7.72109 5.43662C7.26481 5.7325 6.69799 5.78483 6.19725 5.57722C5.87503 5.44362 5.61775 5.33969 5.36275 5.30816C4.83422 5.24283 4.30056 5.42581 3.9228 5.80076C3.63917 6.0823 3.40443 6.48591 2.93496 7.29314L2.43496 8.15287C1.96548 8.9601 1.73074 9.36372 1.67806 9.76007C1.60782 10.2886 1.78791 10.821 2.16025 11.2016C2.33978 11.3851 2.55949 11.5553 2.8557 11.7419C3.31618 12.0321 3.6001 12.533 3.6001 13.0771C3.6001 13.6213 3.31618 14.1221 2.8557 14.4123C2.55949 14.599 2.33978 14.7691 2.16025 14.9526C1.78791 15.3333 1.60782 15.8657 1.67806 16.3942C1.73074 16.7905 1.96548 17.1941 2.43496 18.0014L2.93496 18.8611C3.40443 19.6683 3.63917 20.0719 3.9228 20.3535C4.30056 20.7284 4.83422 20.9114 5.36275 20.8461C5.61775 20.8146 5.87503 20.7106 6.19725 20.577C6.69799 20.3694 7.26481 20.4218 7.72109 20.7176C8.17737 21.0135 8.45985 21.5151 8.48105 22.0586C8.49469 22.4082 8.53226 22.6833 8.63087 22.9196C8.83534 23.4097 9.22756 23.799 9.72122 24.002C10.0915 24.1542 10.561 24.1542 11.5 24.1542H12.5C13.439 24.1542 13.9085 24.1542 14.2788 24.002C14.7724 23.799 15.1647 23.4097 15.3691 22.9196C15.4677 22.6833 15.5053 22.4082 15.5189 22.0586C15.5401 21.5151 15.8226 21.0135 16.2789 20.7176C16.7352 20.4218 17.302 20.3694 17.8027 20.577C18.125 20.7106 18.3822 20.8146 18.6372 20.8461C19.1658 20.9114 19.6994 20.7284 20.0772 20.3535C20.3608 20.0719 20.5956 19.6683 21.065 18.8611L21.565 18.0014C22.0345 17.1941 22.2693 16.7905 22.3219 16.3942C22.3922 15.8657 22.2121 15.3333 21.8398 14.9526C21.6602 14.7691 21.4405 14.599 21.1443 14.4123C20.6838 14.1221 20.3999 13.6213 20.3999 13.0771C20.3999 12.533 20.6838 12.0321 21.1443 11.7419C21.4405 11.5553 21.6602 11.3851 21.8398 11.2016C22.2121 10.821 22.3922 10.2886 22.3219 9.76007C22.2693 9.36372 22.0345 8.9601 21.565 8.15287L21.065 7.29314C20.5956 6.48591 20.3608 6.0823 20.0772 5.80076C19.6994 5.42581 19.1658 5.24283 18.6372 5.30816C18.3822 5.33969 18.125 5.44362 17.8027 5.57722C17.302 5.78483 16.7352 5.7325 16.2789 5.43662C15.8226 5.14074 15.5401 4.63911 15.5189 4.09567C15.5053 3.74609 15.4677 3.47096 15.3691 3.23463C15.1647 2.74458 14.7724 2.35523 14.2788 2.15224ZM12 16.0771C13.6569 16.0771 15 14.734 15 13.0771C15 11.4203 13.6569 10.0771 12 10.0771C10.3431 10.0771 9 11.4203 9 13.0771C9 14.734 10.3431 16.0771 12 16.0771Z"
               />
             </svg>
-            <span>Preferences</span>
+            <span class="flex-1">General</span>
           </button>
-          <button
+<div class="nav-group">Game</div>
+<button
             id="tabBtnSaves"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -361,14 +316,14 @@
             <span class="flex-1">Saves</span>
             <span
               id="tabSavesCountBadge"
-              class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-darkControl text-slate-400 shrink-0"
+              class="ui-tag ui-tag-sm font-mono bg-darkControl text-slate-400 shrink-0"
               >1</span
             >
           </button>
-          <button
+<button
             id="tabBtnBuild"
             type="button"
-            class="w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -389,7 +344,53 @@
               class="hidden w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"
             ></span>
           </button>
-        </aside>
+<div class="nav-group hidden" data-dev-only>Developer</div>
+<button
+            id="tabBtnShadow"
+            type="button"
+            data-dev-only
+            class="nav-btn hidden"
+          >
+            <svg
+              class="w-5 h-5 shrink-0"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path
+                fill="currentColor"
+                fill-rule="evenodd"
+                clip-rule="evenodd"
+                d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22ZM12 18.5C15.5899 18.5 18.5 15.5899 18.5 12C18.5 8.41015 15.5899 5.5 12 5.5V18.5Z"
+              />
+            </svg>
+            <span class="flex-1">Shadow</span>
+          </button>
+<button
+            id="tabBtnAtmosphere"
+            type="button"
+            data-dev-only
+            class="nav-btn hidden"
+          >
+            <svg
+              class="w-5 h-5 shrink-0"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+            >
+              <path d="M12 2C12.4142 2 12.75 2.33579 12.75 2.75V4.25C12.75 4.66421 12.4142 5 12 5C11.5858 5 11.25 4.66421 11.25 4.25V2.75C11.25 2.33579 11.5858 2 12 2Z" />
+              <path d="M4.92893 4.92893C5.22183 4.63604 5.6967 4.63604 5.98959 4.92893L7.05025 5.98959C7.34315 6.28249 7.34315 6.75736 7.05025 7.05025C6.75736 7.34315 6.28249 7.34315 5.98959 7.05025L4.92893 5.98959C4.63604 5.6967 4.63604 5.22183 4.92893 4.92893Z" />
+              <path d="M19.0711 4.92893C19.364 5.22183 19.364 5.6967 19.0711 5.98959L18.0104 7.05025C17.7175 7.34315 17.2426 7.34315 16.9497 7.05025C16.6569 6.75736 16.6569 6.28249 16.9497 5.98959L18.0104 4.92893C18.3033 4.63604 18.7782 4.63604 19.0711 4.92893Z" />
+              <path d="M2 12C2 11.5858 2.33579 11.25 2.75 11.25H4.25C4.66421 11.25 5 11.5858 5 12C5 12.4142 4.66421 12.75 4.25 12.75H2.75C2.33579 12.75 2 12.4142 2 12Z" />
+              <path d="M19 12C19 11.5858 19.3358 11.25 19.75 11.25H21.25C21.6642 11.25 22 11.5858 22 12C22 12.4142 21.6642 12.75 21.25 12.75H19.75C19.3358 12.75 19 12.4142 19 12Z" />
+              <path d="M6.5 13C6.5 9.96243 8.96243 7.5 12 7.5C15.0376 7.5 17.5 9.96243 17.5 13H6.5Z" />
+              <path d="M4 15.25C3.58579 15.25 3.25 15.5858 3.25 16C3.25 16.4142 3.58579 16.75 4 16.75H20C20.4142 16.75 20.75 16.4142 20.75 16C20.75 15.5858 20.4142 15.25 20 15.25H4Z" />
+              <path d="M6 18.25C5.58579 18.25 5.25 18.5858 5.25 19C5.25 19.4142 5.58579 19.75 6 19.75H18C18.4142 19.75 18.75 19.4142 18.75 19C18.75 18.5858 18.4142 18.25 18 18.25H6Z" />
+              <path d="M9 21.25C8.58579 21.25 8.25 21.5858 8.25 22C8.25 22.4142 8.58579 22.75 9 22.75H15C15.4142 22.75 15.75 22.4142 15.75 22C15.75 21.5858 15.4142 21.25 15 21.25H9Z" />
+            </svg>
+            <span class="flex-1">Atmosphere</span>
+          </button>
+</aside>
 
         <!-- Main Content Area -->
         <main class="flex-1 overflow-y-auto p-4">
@@ -417,8 +418,7 @@
                   />
                 </svg>
                 <span
-                  >Game assets or executable are missing. Extract your legally
-                  owned game disc to play!</span
+                  >Game not set up yet.</span
                 >
               </div>
               <button
@@ -473,7 +473,7 @@
                     </h2>
                     <span
                       id="presetCustomBadge"
-                      class="hidden text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded-md bg-amber-950/70 text-amber-300 border border-amber-800/60"
+                      class="hidden ui-tag ui-tag-sm font-mono font-semibold bg-amber-950/70 text-amber-300"
                       >Custom</span
                     >
                   </div>
@@ -481,20 +481,19 @@
                     id="presetDescription"
                     class="text-[11px] text-slate-400 leading-tight truncate"
                   >
-                    Quickly switch rendering, shadow, and post-processing
-                    quality profiles.
+                    Pick a quality profile.
                   </p>
                 </div>
               </div>
               <div
                 id="graphicsPresetGroup"
-                class="inline-flex items-center gap-1 p-1 rounded-lg bg-darkControl/80 border border-darkBorder/60 shrink-0"
+                class="inline-flex items-center gap-1 p-1 rounded-lg bg-darkControl/80 shrink-0"
               >
                 <button
                   type="button"
                   data-graphics-preset="low"
                   title="Xbox 360 Native — 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance"
-                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
+                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Native
                 </button>
@@ -502,7 +501,7 @@
                   type="button"
                   data-graphics-preset="medium"
                   title="Balanced 720p — 1x (720p) + FSR 1.0, 60 FPS, FXAA Default, 1x Shadows (2x2 PCF), Lush Foliage (0.25), Native DoF, 1.0x Draw Distance"
-                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
+                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Medium
                 </button>
@@ -510,7 +509,7 @@
                   type="button"
                   data-graphics-preset="high"
                   title="High 1440p — 2x (1440p), 60 FPS, FXAA Quality, 2x Shadows (4x4 PCF), Optical Bokeh, 3.0x Draw Distance"
-                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
+                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all cursor-pointer"
                 >
                   High
                 </button>
@@ -518,7 +517,7 @@
                   type="button"
                   data-graphics-preset="ultra"
                   title="Maximum 4K — 3x (4K), 60 FPS, FXAA Quality, 4x Shadows (6x6 PCF), Optical Bokeh, Smooth Foliage, 3.0x Draw Distance"
-                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
+                  class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all cursor-pointer"
                 >
                   Ultra
                 </button>
@@ -675,8 +674,8 @@
                     class="block text-[10px] uppercase tracking-wider font-semibold text-slate-400"
                     >Rendering &amp; Anti-Aliasing</span
                   >
-                  <div class="grid grid-cols-3 gap-2">
-                  <div>
+                  <div class="grid grid-cols-2 gap-3">
+                  <div data-dev-only class="hidden">
                     <label class="block text-xs text-slate-300 mb-1"
                       >Render Path</label
                     >
@@ -759,7 +758,7 @@
                         </label>
                         <span
                           id="deDitherDisabledBadge"
-                          class="hidden text-[9px] px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 font-mono"
+                          class="hidden ui-tag ui-tag-xs bg-slate-800 text-slate-400 font-mono"
                           >Requires De-Dither</span
                         >
                       </div>
@@ -776,11 +775,10 @@
                       max="1.00"
                       step="0.05"
                       value="0.85"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Controls foliage cross-blend strength (0.00 = off, 1.00 =
-                      max smoothing).
+                      Foliage smoothing strength.
                     </p>
                   </div>
 
@@ -811,11 +809,10 @@
                         max="1.00"
                         step="0.05"
                         value="0.00"
-                        class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                        class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                       />
                       <p class="text-[10px] text-slate-400 leading-tight">
-                        Contrast Adaptive Sharpening intensity (0.00 = default,
-                        1.00 = max).
+                        Extra sharpening.
                       </p>
                     </div>
 
@@ -841,11 +838,10 @@
                         max="2.00"
                         step="0.05"
                         value="0.00"
-                        class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                        class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                       />
                       <p class="text-[10px] text-slate-400 leading-tight">
-                        0.00 = max sharpness; higher values reduce RCAS
-                        sharpening strength.
+                        Higher = softer image.
                       </p>
                     </div>
                   </div>
@@ -865,7 +861,7 @@
                     </label>
                     <select
                       id="foliageAlphaMode"
-                      class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                      class="rounded-md bg-darkControl text-xs text-slate-200 px-2 py-1 focus:outline-none"
                     >
                       <option value="solid" selected>Solid Cutout (0.50)</option>
                       <option value="smooth">Smooth Fade (Anti-Hole)</option>
@@ -874,9 +870,7 @@
                     </select>
                   </div>
                   <p class="text-[10px] text-slate-400 leading-tight">
-                    Eliminates 360 Bayer 4x4 foliage &amp; shadow holes. Smooth
-                    Fade keeps leaves solid while preserving smooth camera
-                    fade.
+                    Fixes holes in foliage and shadows.
                   </p>
                 </div>
                 </div>
@@ -913,8 +907,8 @@
                       <label for="fovScale" class="text-xs text-slate-300">
                         FOV
                         <span
-                          class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                          >Experimental</span
+                          class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono"
+                          >Beta</span
                         >
                       </label>
                       <span
@@ -930,14 +924,12 @@
                       max="1.50"
                       step="0.05"
                       value="1.00"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
                       <span class="text-amber-300"
-                        >A wider FOV may cause parts of the environment to
-                        remain unrendered or appear missing</span
+                        >Wider FOV may hide parts of the scene.</span
                       >
-                      (default: 1.00x).
                     </p>
                   </div>
 
@@ -963,11 +955,10 @@
                       max="3.00"
                       step="0.05"
                       value="3.00"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Scales far clip planes and object draw distance (default:
-                      1.00x).
+                      How far objects are drawn.
                     </p>
                   </div>
                 </div>
@@ -1020,7 +1011,7 @@
                         max="2.00"
                         step="0.05"
                         value="0.40"
-                        class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                        class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                       />
                     </div>
                     <div class="flex items-center justify-between gap-2">
@@ -1032,16 +1023,14 @@
                       </label>
                       <select
                         id="depthOfFieldMode"
-                        class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                        class="rounded-md bg-darkControl text-xs text-slate-200 px-2 py-1 focus:outline-none"
                       >
                         <option value="bokeh" selected>Optical Bokeh</option>
                         <option value="native">Native (Original 360)</option>
                       </select>
                     </div>
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Controls optical lens blur intensity (0.00 = Off, 0.40 =
-                      default, 2.00 = strong bokeh). Optical Bokeh removes black
-                      dither dots and foreground halos.
+                      Background blur. Bokeh looks cleaner than Native.
                     </p>
                   </div>
 
@@ -1067,11 +1056,10 @@
                       max="2.00"
                       step="0.05"
                       value="0.80"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Controls glare and specular light intensity (0.00 =
-                      disabled, 0.80 = default, 2.00 = 2x glow).
+                      Glow and highlight strength.
                     </p>
                   </div>
 
@@ -1097,11 +1085,10 @@
                       max="1.00"
                       step="0.05"
                       value="0.80"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Controls scene fog density and distance (0.00 = Off,
-                      0.80 = default, 1.00 = original).
+                      Fog density.
                     </p>
                   </div>
                 </div>
@@ -1148,7 +1135,7 @@
                     <div class="flex items-center gap-1.5">
                       <select
                         id="shadowScale"
-                        class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                        class="rounded-md bg-darkControl text-xs text-slate-200 px-2 py-1 focus:outline-none"
                       >
                         <option value="1">1x - Native</option>
                         <option value="2" selected>2x - Enhanced</option>
@@ -1158,15 +1145,14 @@
                         type="button"
                         data-shadow-default="shadowScale"
                         title="Reset to default (2x - Enhanced)"
-                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                       >
                         Default
                       </button>
                     </div>
                   </div>
                   <p class="text-[10px] text-slate-400 leading-tight">
-                    Scales shadow map resolution dynamically (1x = native 360,
-                    2x = enhanced, 4x = ultra clean).
+                    Shadow map resolution.
                   </p>
                 </div>
 
@@ -1179,7 +1165,7 @@
                     <div class="flex items-center gap-1.5">
                       <select
                         id="shadowPcfMode"
-                        class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                        class="rounded-md bg-darkControl text-xs text-slate-200 px-2 py-1 focus:outline-none"
                       >
                         <option value="soft" selected>
                           4x4 Cubic PCF
@@ -1192,15 +1178,14 @@
                         type="button"
                         data-shadow-default="shadowPcfMode"
                         title="Reset to default (4x4 Cubic PCF)"
-                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                       >
                         Default
                       </button>
                     </div>
                   </div>
                   <p class="text-[10px] text-slate-400 leading-tight">
-                    Sub-texel shadow filtering in Vulkan. Eliminates stone-wall
-                    striping and enables smooth 60 FPS sun movement.
+                    Shadow edge softness.
                   </p>
                 </div>
 
@@ -1222,8 +1207,7 @@
                         >
                         <span
                           class="block text-[10px] text-slate-400 leading-tight"
-                          >Removes grazing wall stripes in PCF without
-                          Peter-Panning.</span
+                          >Removes wall stripes.</span
                         >
                       </span>
                     </label>
@@ -1231,7 +1215,7 @@
                       type="button"
                       data-shadow-default="shadowReceiverBias"
                       title="Reset to default (On)"
-                      class="shadow-default-btn px-1.5 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      class="shadow-default-btn px-1.5 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                     >
                       Default
                     </button>
@@ -1252,7 +1236,7 @@
                         >
                         <span
                           class="block text-[10px] text-slate-400 leading-tight"
-                          >Stabilizes shadow edges during camera movement.</span
+                          >Steadies edges in motion.</span
                         >
                       </span>
                     </label>
@@ -1260,7 +1244,7 @@
                       type="button"
                       data-shadow-default="shadowTexelSnap"
                       title="Reset to default (On)"
-                      class="shadow-default-btn px-1.5 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                      class="shadow-default-btn px-1.5 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                     >
                       Default
                     </button>
@@ -1283,9 +1267,7 @@
                       >
                       <span
                         class="block text-[10px] text-slate-400 leading-tight"
-                        >Default Off (native 360 front-face culling): prevents
-                        extra polygonal wall/ground shadows. Enabling seals
-                        hollow rock bases at the cost of shell artifacts.</span
+                        >Off matches the 360. On seals rock bases but may add artifacts.</span
                       >
                     </span>
                   </label>
@@ -1293,7 +1275,7 @@
                     type="button"
                     data-shadow-default="shadowTwoSided"
                     title="Reset to default (Off)"
-                    class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                    class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                   >
                     Default
                   </button>
@@ -1308,7 +1290,7 @@
                     <div class="flex items-center gap-1.5">
                       <select
                         id="shadowSssmMode"
-                        class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                        class="rounded-md bg-darkControl text-xs text-slate-200 px-2 py-1 focus:outline-none"
                       >
                         <option value="auto" selected>Auto (Matches PCF)</option>
                         <option value="original">Original (Full Blur)</option>
@@ -1319,15 +1301,14 @@
                         type="button"
                         data-shadow-default="shadowSssmMode"
                         title="Reset to default (Auto)"
-                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                        class="shadow-default-btn px-2 py-1 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                       >
                         Default
                       </button>
                     </div>
                   </div>
                   <p class="text-[10px] text-slate-400 leading-tight">
-                    Coordinates screen-space blur with 3D PCF for uniform shadow
-                    softness on floors and angled stone walls.
+                    Screen-space shadow blur.
                   </p>
                 </div>
               </section>
@@ -1372,16 +1353,14 @@
                 <!-- Notice shown when deprecated D3D12 path is selected -->
                 <div
                   id="shadowDepthBiasD3d12Notice"
-                  class="hidden p-3 rounded-lg bg-amber-950/40 border border-amber-800/60 text-xs text-amber-200 space-y-1"
+                  class="hidden p-3 rounded-lg bg-amber-950/40 text-xs text-amber-200 space-y-1"
                 >
                   <span
-                    class="inline-block text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-amber-950/80 text-amber-300 border border-amber-800/70"
+                    class="ui-tag ui-tag-sm font-mono font-bold bg-amber-950/80 text-amber-300"
                     >Vulkan Only</span
                   >
                   <p class="text-[11px] text-amber-200/90 leading-relaxed">
-                    Shadow Depth Bias controls are unavailable on DirectX 12
-                    (Deprecated). Switch Render Path to Vulkan in Graphics to
-                    adjust these settings.
+                    Not available on DirectX 12. Use Vulkan.
                   </p>
                 </div>
 
@@ -1433,7 +1412,7 @@
                           type="button"
                           data-shadow-default="shadowSlopeBias"
                           title="Reset to default (0.00)"
-                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                         >
                           Default
                         </button>
@@ -1446,12 +1425,10 @@
                       max="3.00"
                       step="0.05"
                       value="0.00"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Signed slope bias for shadow depth passes (default: 0.00).
-                      With Two-Sided Off, positive bias isolates static world
-                      geometry so characters stay clean.
+                      Slope bias (default 0.00).
                     </p>
                   </div>
 
@@ -1474,7 +1451,7 @@
                           type="button"
                           data-shadow-default="shadowConstantBias"
                           title="Reset to default (0.000)"
-                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                         >
                           Default
                         </button>
@@ -1487,12 +1464,10 @@
                       max="0.050"
                       step="0.001"
                       value="0.000"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Fine signed constant offset added to shadow depth passes
-                      (default: 0.000; isolated to static world geometry when
-                      positive with Two-Sided Off).
+                      Constant offset (default 0.000).
                     </p>
                   </div>
 
@@ -1515,7 +1490,7 @@
                           type="button"
                           data-shadow-default="shadowBiasClamp"
                           title="Reset to default (0.000)"
-                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkPanel/80 border border-darkBorder/60 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
+                          class="shadow-default-btn px-2 py-0.5 rounded-md bg-darkControl/80 text-[10px] font-medium text-slate-500 hover:text-white hover:bg-slate-700 transition-colors cursor-pointer shrink-0"
                         >
                           Default
                         </button>
@@ -1528,11 +1503,10 @@
                       max="0.020"
                       step="0.001"
                       value="0.000"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
-                      Caps maximum slope bias on silhouette edges, eliminating
-                      glowing halos (default: 0.000).
+                      Caps bias to remove halos.
                     </p>
                   </div>
                 </div>
@@ -1588,10 +1562,7 @@
                     >
                     <span
                       class="block text-[11px] text-slate-400 leading-relaxed"
-                      >Toggles area-specific dust, smoke, ash, embers, and
-                      heat-haze particle emitters attached to Tepeu (Areas 1, 3,
-                      4 &amp; 5). Area 2 rain and wet-surface effects remain
-                      unaffected.</span
+                      >Dust, smoke and embers around Tepeu.</span
                     >
                   </span>
                 </label>
@@ -1637,9 +1608,7 @@
                     >
                     <span
                       class="block text-[11px] text-slate-400 leading-relaxed"
-                      >Toggles the full-screen additive volumetric sun-ray haze
-                      filter (filterTyndall360) that sweeps across the screen as
-                      the camera turns toward the sun.</span
+                      >Volumetric sun rays.</span
                     >
                   </span>
                 </label>
@@ -1705,8 +1674,8 @@
                           >Mouse Sensitivity</label
                         >
                         <span
-                          class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                          >Experimental</span
+                          class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono"
+                          >Beta</span
                         >
                       </div>
                       <span
@@ -1722,7 +1691,7 @@
                       max="10.0"
                       step="0.1"
                       value="1.0"
-                      class="w-full accent-accent cursor-pointer h-2 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
+                      class="w-full accent-accent cursor-pointer h-1 rounded-lg border-none outline-none focus:outline-none focus:ring-0"
                     />
                     <p class="text-[10px] text-slate-400 leading-tight">
                       Camera look sensitivity when playing with Keyboard &amp;
@@ -1766,7 +1735,7 @@
                 <div id="gamepadLayoutView" class="space-y-2.5">
                   <!-- Top Xbox Series Controller Schematic -->
                   <div
-                    class="rounded-lg bg-darkControl/50 border border-darkBorder/40 p-2.5"
+                    class="rounded-lg bg-darkControl/50 p-2.5"
                   >
                     <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
                       <!-- Left Side Inputs -->
@@ -1822,7 +1791,7 @@
                         />
                         <div class="flex items-center gap-2 -mt-1">
                           <div
-                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70 border border-darkBorder/40"
+                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70"
                             title="Map / Fast-Forward Cutscenes"
                           >
                             <img
@@ -1833,7 +1802,7 @@
                             <span class="text-[10px] text-slate-300">Map</span>
                           </div>
                           <div
-                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70 border border-darkBorder/40"
+                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70"
                             title="In-Game Status / Pause"
                           >
                             <img
@@ -1895,7 +1864,7 @@
                   <!-- Face Buttons Grid -->
                   <div class="grid grid-cols-2 gap-1.5">
                     <div
-                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                     >
                       <img
                         src="/input-prompts/xbox_button_color_a.svg"
@@ -1909,7 +1878,7 @@
                       </div>
                     </div>
                     <div
-                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                     >
                       <img
                         src="/input-prompts/xbox_button_color_b.svg"
@@ -1923,7 +1892,7 @@
                       </div>
                     </div>
                     <div
-                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                     >
                       <img
                         src="/input-prompts/xbox_button_color_x.svg"
@@ -1937,7 +1906,7 @@
                       </div>
                     </div>
                     <div
-                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                     >
                       <img
                         src="/input-prompts/xbox_button_color_y.svg"
@@ -1954,7 +1923,7 @@
 
                   <!-- System & Overlay Shortcuts -->
                   <div
-                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60 border border-darkBorder/30"
+                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
                   >
                     <div class="flex items-center gap-1.5">
                       <img
@@ -1996,7 +1965,7 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Move</span
@@ -2025,7 +1994,7 @@
                         </div>
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Camera</span
@@ -2037,7 +2006,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Jump / Confirm</span
@@ -2049,7 +2018,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Run / Dash</span
@@ -2075,7 +2044,7 @@
                     </div>
                     <div class="grid grid-cols-2 gap-1.5">
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Attack</span
@@ -2087,7 +2056,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Command Partner</span
@@ -2099,7 +2068,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Interact / Back</span
@@ -2111,7 +2080,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Roll / Evade</span
@@ -2123,7 +2092,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Crouch (Hold)</span
@@ -2135,7 +2104,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Throw Mode</span
@@ -2147,7 +2116,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >Special Ability</span
@@ -2159,7 +2128,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
                       >
                         <span class="text-xs font-medium text-slate-100"
                           >D-Pad Navigate</span
@@ -2182,7 +2151,7 @@
                     </div>
                     <div class="grid grid-cols-3 gap-1.5">
                       <div
-                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60"
                       >
                         <span class="text-[11px] font-medium text-slate-200"
                           >Map / Skip</span
@@ -2194,7 +2163,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60"
                       >
                         <span class="text-[11px] font-medium text-slate-200"
                           >Pause</span
@@ -2206,7 +2175,7 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-darkBg/60 border border-darkBorder/30"
+                        class="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-darkBg/60"
                       >
                         <span class="text-[11px] font-medium text-slate-200"
                           >Overlay</span
@@ -2282,17 +2251,14 @@
                       <span>High FPS Edge Climbing (Step Fix)</span>
                     </label>
                     <span
-                      class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                      >Experimental</span
+                      class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono"
+                      >Beta</span
                     >
                   </div>
                   <p class="text-[11px] text-slate-400 leading-relaxed pl-6">
-                    Scales movement step when blocked on small edges for &gt;80
-                    FPS.
+                    Improves edge climbing above 80 FPS.
                     <span class="text-amber-300"
-                      >Keep disabled if you feel your character being pushed
-                      away or repelled when close to walls, enemies, or Majin at
-                      30-60 FPS.</span
+                      >May push the character away from walls at 30-60 FPS.</span
                     >
                   </p>
                 </div>
@@ -2314,9 +2280,7 @@
                     </label>
                   </div>
                   <p class="text-[11px] text-slate-400 leading-relaxed pl-6">
-                    Replaces guest frame delta-time with a smoothed moving
-                    average. Leave off for purest vanilla console physics
-                    pacing.
+                    Smooths frame timing. Off = vanilla pacing.
                   </p>
                 </div>
               </section>
@@ -2363,20 +2327,25 @@
                       <span>Sub-Motion Animation Normalization</span>
                     </label>
                     <span
-                      class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                      >Experimental</span
+                      class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono"
+                      >Beta</span
                     >
                   </div>
                   <p class="text-[11px] text-slate-400 leading-relaxed pl-6">
-                    Normalizes facial expressions and world object animations
-                    above 30 FPS.
+                    Fixes animation speed above 30 FPS.
                     <span class="text-amber-300"
-                      >Keep disabled if you experience interaction timing or
-                      dialogue delay issues with Majin.</span
+                      >May delay dialogue with Majin.</span
                     >
                   </p>
                 </div>
               </section>
+<section class="bg-darkCard rounded-xl p-3.5 space-y-2.5 shadow-sm">
+<div class="flex items-center justify-between border-b border-darkBorder/40 pb-2"><h2 class="text-sm font-bold tracking-wider text-accent uppercase flex items-center gap-2"><svg class="w-5 h-5 text-accent shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg><span>Cutscenes &amp; Intro</span></h2></div>
+<div><label class="block text-xs text-slate-300 mb-1">Cutscene Speed</label><select id="cutsceneSpeed" class="w-full h-[34px] bg-darkControl rounded-lg px-3 text-xs text-slate-200 focus:outline-none"><option value="1">1x (Normal)</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></div>
+<div class="p-2.5 rounded-lg bg-darkControl/60 flex items-center justify-between gap-2"><label for="skipCutscenes" class="text-xs text-slate-300 cursor-pointer flex items-center gap-2"><input type="checkbox" id="skipCutscenes" class="rounded-md border-darkBorder bg-darkBg text-accent focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer" /><span>Hold Select / Tab to fast-forward</span></label><span class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono">Beta</span></div>
+<div class="p-2.5 rounded-lg bg-darkControl/60 flex items-center justify-between gap-2"><label for="skipIntroLogos" class="text-xs text-slate-300 cursor-pointer flex items-center gap-2"><input type="checkbox" id="skipIntroLogos" class="rounded-md border-darkBorder bg-darkBg text-accent focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer" /><span>Skip intro logos</span></label><span class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono">Beta</span></div>
+</section>
+
             </div>
           </div>
 
@@ -2424,11 +2393,11 @@
                         d="M6.20901 2C6.20901 1.58579 6.5448 1.25 6.95901 1.25C7.37322 1.25 7.70901 1.58579 7.70901 2V4C7.70901 4.41421 7.37322 4.75 6.95901 4.75C6.5448 4.75 6.20901 4.41421 6.20901 4V2Z"
                       />
                     </svg>
-                    <span>Language &amp; Cutscenes</span>
+                    <span>Language</span>
                   </h2>
                   <span
                     id="detectedEditionBadge"
-                    class="hidden text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800/80 text-slate-300 border border-darkBorder/60"
+                    class="hidden ui-tag ui-tag-sm font-mono bg-slate-800/80 text-slate-300"
                     title="Detected game edition and supported disc languages"
                   ></span>
                 </div>
@@ -2436,7 +2405,7 @@
                 <div class="grid grid-cols-2 gap-3">
                   <div>
                     <label class="block text-xs text-slate-300 mb-1"
-                      >Text / UI Language</label
+                      >Text Language</label
                     >
                     <select
                       id="language"
@@ -2448,85 +2417,21 @@
 
                   <div>
                     <label class="block text-xs text-slate-300 mb-1"
-                      >Audio / Voice Language</label
+                      >Voice Language</label
                     >
                     <select
                       id="audioLanguage"
                       class="w-full h-[34px] bg-darkControl rounded-lg px-3 text-xs text-slate-200 focus:outline-none"
                     >
                       <option value="Auto" data-flag="Auto">
-                        Same as Text (Default)
+                        Same as text
                       </option>
                       <option value="English" data-flag="English">English</option>
                     </select>
                   </div>
                 </div>
 
-                <div class="space-y-2.5 pt-2 border-t border-darkBorder/40">
-                  <span
-                    class="block text-[10px] uppercase tracking-wider font-semibold text-slate-400"
-                    >Cutscenes &amp; Startup</span
-                  >
-
-                  <div class="grid grid-cols-2 gap-3">
-                    <div>
-                      <label class="block text-xs text-slate-300 mb-1"
-                        >Cutscene Speed</label
-                      >
-                      <select
-                        id="cutsceneSpeed"
-                        class="w-full h-[34px] bg-darkControl rounded-lg px-3 text-xs text-slate-200 focus:outline-none"
-                      >
-                        <option value="1">1x (Normal Speed)</option>
-                        <option value="2">2x Speed</option>
-                        <option value="4">4x Fast-Forward</option>
-                        <option value="8">8x Hyper Speed</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  <div class="space-y-2 pt-1">
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center space-x-2">
-                        <input
-                          type="checkbox"
-                          id="skipCutscenes"
-                          class="rounded-md bg-darkControl border-darkBorder text-accent focus:ring-0 focus:outline-none h-4 w-4"
-                        />
-                        <label
-                          for="skipCutscenes"
-                          class="text-xs text-slate-300 cursor-pointer"
-                          title="Hold [Select/Back] or [Tab] to speed through cutscenes"
-                          >Allow Fast-Forwarding In-Game Cutscenes</label
-                        >
-                      </div>
-                      <span
-                        class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                        >Experimental</span
-                      >
-                    </div>
-
-                    <div class="flex items-center justify-between">
-                      <div class="flex items-center space-x-2">
-                        <input
-                          type="checkbox"
-                          id="skipIntroLogos"
-                          class="rounded-md bg-darkControl border-darkBorder text-accent focus:ring-0 focus:outline-none h-4 w-4"
-                        />
-                        <label
-                          for="skipIntroLogos"
-                          class="text-xs text-slate-300 cursor-pointer"
-                          >Skip Intro Logos</label
-                        >
-                      </div>
-                      <span
-                        class="text-[9px] px-1.5 py-0.5 rounded-md bg-rose-950/70 text-rose-300 border border-rose-800/60 font-mono"
-                        >Experimental</span
-                      >
-                    </div>
-                  </div>
-                </div>
-              </section>
+                </section>
 
               <!-- Column 2: Developer Mode -->
               <section class="bg-darkCard rounded-xl p-3.5 space-y-2.5 shadow-sm">
@@ -2569,10 +2474,7 @@
                 </div>
 
                 <p class="text-[11px] text-slate-400 leading-relaxed">
-                  Unlock the Shadow and Atmosphere tabs, deprecated DirectX 12
-                  render paths, uncapped FPS, De-Dither debug modes, Window
-                  Title FPS, diagnostic logging, shader cache monitor, and C++
-                  recompilation options.
+                  Unlocks advanced tabs and diagnostic tools.
                 </p>
               </section>
             </div>
@@ -2581,11 +2483,11 @@
           <!-- ========================================== -->
           <!-- TAB 7: SAVES & PROFILES                    -->
           <!-- ========================================== -->
-          <div id="tabSaves" class="hidden space-y-3.5">
-            <!-- Header & Actions Card -->
-            <section class="bg-darkCard rounded-xl p-4 shadow-sm space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-darkBorder/40 pb-3">
-                <div class="space-y-1">
+          <div id="tabSaves" class="hidden">
+            <div class="grid grid-cols-12 gap-4 items-start">
+              <!-- Left Column: Save Profiles Card -->
+              <section class="col-span-12 md:col-span-5 bg-darkCard rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-darkBorder/40 pb-2">
                   <h2 class="text-sm font-bold tracking-wider text-accent uppercase flex items-center gap-2">
                     <svg
                       class="w-5 h-5 text-accent shrink-0"
@@ -2602,19 +2504,28 @@
                     </svg>
                     <span>Save Profiles</span>
                   </h2>
-                  <p class="text-[11px] text-slate-400 leading-relaxed">
-                    Keep separate saves &amp; achievements for different players or checkpoints, and share them as
-                    <span class="font-mono text-slate-300">.savistic</span> packages.
-                  </p>
+
+                  <button
+                    id="btnOpenSavesFolder"
+                    type="button"
+                    title="Open active save folder in File Explorer"
+                    class="h-7 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                      <path fill-rule="evenodd" d="M2.06935 5.25839C2 5.62595 2 6.06722 2 6.94975V14C2 17.7712 2 19.6569 3.17157 20.8284C4.34315 22 6.22876 22 10 22H14C17.7712 22 19.6569 22 20.8284 20.8284C22 19.6569 22 17.7712 22 14V11.7979C22 9.16554 22 7.84935 21.2305 6.99383C21.1598 6.91514 21.0849 6.84024 21.0062 6.76946C20.1506 6 18.8345 6 16.2021 6H15.8284C14.6747 6 14.0979 6 13.5604 5.84678C13.2651 5.7626 12.9804 5.64471 12.7121 5.49543C12.2237 5.22367 11.8158 4.81578 11 4L10.4497 3.44975C10.1763 3.17633 10.0396 3.03961 9.89594 2.92051C9.27652 2.40704 8.51665 2.09229 7.71557 2.01738C7.52976 2 7.33642 2 6.94975 2C6.06722 2 5.62595 2 5.25839 2.06935C3.64031 2.37464 2.37464 3.64031 2.06935 5.25839Z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Folder</span>
+                  </button>
                 </div>
 
-                <div class="flex items-center gap-2 shrink-0">
+                <!-- Actions Row -->
+                <div class="grid grid-cols-2 gap-2">
                   <button
                     id="btnNewSave"
                     type="button"
-                    class="h-9 px-3.5 rounded-xl bg-[#6da712] hover:bg-[#7cb818] text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                    class="h-8 px-3 rounded-lg bg-[#6da712] hover:bg-[#7cb818] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
-                    <svg class="w-4 h-4 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <svg class="w-3.5 h-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
                       <path fill-rule="evenodd" d="M12 4.25C12.4142 4.25 12.75 4.58579 12.75 5V11.25H19C19.4142 11.25 19.75 11.5858 19.75 12C19.75 12.4142 19.4142 12.75 19 12.75H12.75V19C12.75 19.4142 12.4142 19.75 12 19.75C11.5858 19.75 11.25 19.4142 11.25 19V12.75H5C4.58579 12.75 4.25 12.4142 4.25 12C4.25 11.5858 4.58579 11.25 5 11.25H11.25V5C11.25 4.58579 11.5858 4.25 12 4.25Z" clip-rule="evenodd" />
                     </svg>
                     <span>New Save</span>
@@ -2622,56 +2533,130 @@
                   <button
                     id="btnImportSave"
                     type="button"
-                    class="h-9 px-3.5 rounded-xl bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white border border-darkBorder/60 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-sm"
+                    class="h-8 px-3 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
-                    <svg class="w-4 h-4 shrink-0 text-accent" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <svg class="w-3.5 h-3.5 shrink-0 text-accent" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
                       <path fill-rule="evenodd" d="M12 3.25C12.4142 3.25 12.75 3.58579 12.75 4V13.1893L15.4697 10.4697C15.7626 10.1768 16.2374 10.1768 16.5303 10.4697C16.8232 10.7626 16.8232 11.2374 16.5303 11.5303L12.5303 15.5303C12.2374 15.8232 11.7626 15.8232 11.4697 15.5303L7.46967 11.5303C7.17678 11.2374 7.17678 10.7626 7.46967 10.4697C7.76256 10.1768 8.23744 10.1768 8.53033 10.4697L11.25 13.1893V4C11.25 3.58579 11.5858 3.25 12 3.25ZM4.75 15C4.75 14.5858 4.41421 14.25 4 14.25C3.58579 14.25 3.25 14.5858 3.25 15V17C3.25 19.0711 4.92893 20.75 7 20.75H17C19.0711 20.75 20.75 19.0711 20.75 17V15C20.75 14.5858 20.4142 14.25 20 14.25C19.5858 14.25 19.25 14.5858 19.25 15V17C19.25 18.2426 18.2426 19.25 17 19.25H7C5.75736 19.25 4.75 18.2426 4.75 17V15Z" clip-rule="evenodd" />
                     </svg>
                     <span>Import .savistic</span>
                   </button>
-                  <button
-                    id="btnOpenSavesFolder"
-                    type="button"
-                    title="Open active save folder in File Explorer"
-                    class="h-9 px-3 rounded-xl bg-darkControl hover:bg-slate-700 text-slate-300 hover:text-white border border-darkBorder/60 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer"
-                  >
-                    <svg class="w-4 h-4 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                      <path fill-rule="evenodd" d="M2.06935 5.25839C2 5.62595 2 6.06722 2 6.94975V14C2 17.7712 2 19.6569 3.17157 20.8284C4.34315 22 6.22876 22 10 22H14C17.7712 22 19.6569 22 20.8284 20.8284C22 19.6569 22 17.7712 22 14V11.7979C22 9.16554 22 7.84935 21.2305 6.99383C21.1598 6.91514 21.0849 6.84024 21.0062 6.76946C20.1506 6 18.8345 6 16.2021 6H15.8284C14.6747 6 14.0979 6 13.5604 5.84678C13.2651 5.7626 12.9804 5.64471 12.7121 5.49543C12.2237 5.22367 11.8158 4.81578 11 4L10.4497 3.44975C10.1763 3.17633 10.0396 3.03961 9.89594 2.92051C9.27652 2.40704 8.51665 2.09229 7.71557 2.01738C7.52976 2 7.33642 2 6.94975 2C6.06722 2 5.62595 2 5.25839 2.06935C3.64031 2.37464 2.37464 3.64031 2.06935 5.25839Z" clip-rule="evenodd" />
-                    </svg>
-                    <span>Folder</span>
-                  </button>
                 </div>
-              </div>
 
-              <!-- Game Running Warning -->
-              <div
-                id="savesGameRunningBanner"
-                class="hidden flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-amber-950/60 border border-amber-700/60 text-amber-200 text-xs"
-              >
-                <svg class="w-4 h-4 text-amber-400 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                  <path fill-rule="evenodd" d="M12 2.25C6.61522 2.25 2.25 6.61522 2.25 12C2.25 17.3848 6.61522 21.75 12 21.75C17.3848 21.75 21.75 17.3848 21.75 12C21.75 6.61522 17.3848 2.25 12 2.25ZM12 7.25C12.4142 7.25 12.75 7.58579 12.75 8V12.5C12.75 12.9142 12.4142 13.25 12 13.25C11.5858 13.25 11.25 12.9142 11.25 12.5V8C11.25 7.58579 11.5858 7.25 12 7.25ZM12 16.75C12.5523 16.75 13 16.3023 13 15.75C13 15.1977 12.5523 14.75 12 14.75C11.4477 14.75 11 15.1977 11 15.75C11 16.3023 11.4477 16.75 12 16.75Z" clip-rule="evenodd" />
-                </svg>
-                <span>Majin is currently running. Close the game before switching, duplicating, exporting, or deleting save profiles.</span>
-              </div>
-
-              <!-- Status / Feedback Banner -->
-              <div
-                id="savesFeedbackBanner"
-                class="hidden flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs border"
-              >
-                <span id="savesFeedbackText" class="leading-relaxed"></span>
-                <button
-                  id="btnDismissSavesFeedback"
-                  type="button"
-                  class="text-current opacity-70 hover:opacity-100 cursor-pointer shrink-0 font-bold px-1"
+                <!-- Game Running Warning -->
+                <div
+                  id="savesGameRunningBanner"
+                  class="hidden flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-950/60 text-amber-200 text-[11px]"
                 >
-                  &times;
-                </button>
-              </div>
-            </section>
+                  <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                    <path fill-rule="evenodd" d="M12 2.25C6.61522 2.25 2.25 6.61522 2.25 12C2.25 17.3848 6.61522 21.75 12 21.75C17.3848 21.75 21.75 17.3848 21.75 12C21.75 6.61522 17.3848 2.25 12 2.25ZM12 7.25C12.4142 7.25 12.75 7.58579 12.75 8V12.5C12.75 12.9142 12.4142 13.25 12 13.25C11.5858 13.25 11.25 12.9142 11.25 12.5V8C11.25 7.58579 11.5858 7.25 12 7.25ZM12 16.75C12.5523 16.75 13 16.3023 13 15.75C13 15.1977 12.5523 14.75 12 14.75C11.4477 14.75 11 15.1977 11 15.75C11 16.3023 11.4477 16.75 12 16.75Z" clip-rule="evenodd" />
+                  </svg>
+                  <span>Close the game to switch or edit saves.</span>
+                </div>
 
-            <!-- Profiles List -->
-            <div id="savesProfilesList" class="space-y-2.5"></div>
+                <!-- Hint + Inline Feedback Tag -->
+                <div class="flex items-center justify-between gap-2 min-h-[22px]">
+                  <p class="text-[11px] text-slate-400 shrink-0">
+                    Click a save to activate it
+                  </p>
+                  <div
+                    id="savesFeedbackBanner"
+                    class="hidden inline-flex items-center gap-1.5 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none min-w-0 max-w-[60%]"
+                  >
+                    <span id="savesFeedbackText" class="truncate"></span>
+                    <button
+                      id="btnDismissSavesFeedback"
+                      type="button"
+                      class="text-current opacity-70 hover:opacity-100 cursor-pointer shrink-0 font-bold leading-none"
+                    >
+                      &times;
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Clickable Save Profiles List -->
+                <div
+                  id="savesProfilesList"
+                  class="max-h-[390px] overflow-y-auto pr-1 space-y-2"
+                ></div>
+              </section>
+
+              <!-- Right Column: Active Save Achievements -->
+              <section
+                id="savesAchievementsPanel"
+                class="col-span-12 md:col-span-7 bg-darkCard rounded-xl p-4 shadow-sm space-y-3"
+              >
+                <div class="flex items-center justify-between gap-2 border-b border-darkBorder/40 pb-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <svg
+                      class="w-4 h-4 text-amber-400 shrink-0"
+                      xmlns="http://www.w3.org/2000/svg"
+                      viewBox="0 0 24 24"
+                      fill="currentColor"
+                    >
+                      <path
+                        d="M5 3.75A.75.75 0 0 1 5.75 3h12.5a.75.75 0 0 1 .75.75V5h2.25a.75.75 0 0 1 .75.75v2.5A4.75 4.75 0 0 1 17.5 13h-.38a6.26 6.26 0 0 1-4.37 3.7V19.5h3a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1 0-1.5h3v-2.8A6.26 6.26 0 0 1 6.88 13H6.5A4.75 4.75 0 0 1 2 8.25v-2.5A.75.75 0 0 1 2.75 5H5V3.75ZM5 6.5H3.5v1.75A3.25 3.25 0 0 0 6.25 11.4V6.5H5Zm14 0h-1.25v4.9a3.25 3.25 0 0 0 2.75-3.15V6.5H19Z"
+                      />
+                    </svg>
+                    <h2 class="text-sm font-bold tracking-wider text-accent uppercase truncate">
+                      Achievements
+                    </h2>
+                    <span
+                      id="achSelectedProfileName"
+                      class="ui-tag ui-tag-sm font-medium bg-darkControl text-slate-300 text-[11px] truncate max-w-[160px]"
+                    >Default Save</span>
+                  </div>
+
+                  <div class="flex items-center gap-2 shrink-0 text-xs">
+                    <span id="achSummaryCount" class="font-semibold text-slate-200">0 / 0</span>
+                    <span
+                      id="achSummaryGamerscore"
+                      class="ui-tag ui-tag-sm bg-amber-950/60 text-amber-300 font-mono text-[11px] font-semibold"
+                    >0 / 0 G</span>
+                  </div>
+                </div>
+
+                <!-- Progress Bar & Filter Pills -->
+                <div class="space-y-2.5">
+                  <div class="w-full h-2 rounded-full bg-darkControl overflow-hidden">
+                    <div
+                      id="achProgressBar"
+                      class="h-full rounded-full bg-[#6da712] transition-all duration-300"
+                      style="width: 0%"
+                    ></div>
+                  </div>
+
+                  <div id="achFilterGroup" class="inline-flex items-center gap-1 p-1 rounded-lg bg-darkControl/80">
+                    <button
+                      type="button"
+                      data-ach-filter="all"
+                      class="ach-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#6da712]/25 text-[#b5de63] transition-all cursor-pointer"
+                    >
+                      All
+                    </button>
+                    <button
+                      type="button"
+                      data-ach-filter="unlocked"
+                      class="ach-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-100 transition-all cursor-pointer"
+                    >
+                      Unlocked
+                    </button>
+                    <button
+                      type="button"
+                      data-ach-filter="locked"
+                      class="ach-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-100 transition-all cursor-pointer"
+                    >
+                      Missing
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Achievements Scroll List -->
+                <div
+                  id="savesAchievementsList"
+                  class="max-h-[420px] overflow-y-auto pr-1 space-y-2"
+                ></div>
+              </section>
+            </div>
           </div>
 
           <!-- ========================================== -->
@@ -2709,7 +2694,7 @@
                   </div>
 
                   <p class="text-[11px] text-slate-300 leading-normal">
-                    Directory containing extracted game assets and default.xex.
+                    Folder with the extracted game files.
                   </p>
 
                   <div class="flex items-center gap-2">
@@ -2764,7 +2749,7 @@
                     <input
                       type="text"
                       id="txtIsoPath"
-                      placeholder="Select .iso file..."
+                      placeholder="Choose your game .iso..."
                       class="flex-1 h-[34px] bg-darkControl rounded-lg px-3 text-xs text-slate-200 focus:outline-none font-mono truncate"
                       readonly
                     />
@@ -2798,7 +2783,7 @@
                       </label>
                     </div>
                     <span
-                      class="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-950/60 text-amber-300 border border-amber-800/60 font-mono"
+                      class="ui-tag ui-tag-xs bg-amber-950/60 text-amber-300 font-mono"
                       >Dev Tool</span
                     >
                   </div>
@@ -2808,7 +2793,7 @@
                 <button
                   id="btnStartBuild"
                   type="button"
-                  class="w-full py-2.5 px-4 rounded-xl bg-[#6da712] hover:bg-[#7cb818] disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all shadow-md"
+                  class="w-full py-2.5 px-4 rounded-xl bg-[#6da712] hover:bg-[#7cb818] disabled:opacity-50 disabled:pointer-events-none text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all"
                 >
                   <svg
                     class="w-3.5 h-3.5 shrink-0"
@@ -2829,7 +2814,7 @@
                       d="M16.8172 4.33105C17.2924 4.07645 17.8668 4.08478 18.3357 4.35547C18.5138 4.45831 18.6857 4.62924 19.0281 4.97168C19.3705 5.31405 19.5415 5.48596 19.6443 5.66406C19.9149 6.13299 19.9233 6.70747 19.6687 7.18262L16.8172 4.33105Z"
                     />
                   </svg>
-                  <span>EXTRACT &amp; BUILD GAME FROM .ISO</span>
+                  <span>INSTALL FROM .ISO</span>
                 </button>
 
                 <!-- Real-Time Build Output & Console Terminal -->
@@ -3079,7 +3064,7 @@
                       id="btnPrecompile"
                       type="button"
                       title="Recompile all Vulkan pipeline shaders to eliminate in-game stuttering"
-                      class="flex-1 py-2.5 px-3 rounded-xl bg-darkControl hover:bg-slate-700 text-slate-100 text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none select-none shadow-sm"
+                      class="flex-1 py-2.5 px-3 rounded-xl bg-darkControl hover:bg-slate-700 text-slate-100 text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none select-none"
                     >
                       <span
                         id="precompileStatusIcon"
@@ -3092,7 +3077,7 @@
                       id="btnCleanShaders"
                       type="button"
                       title="Purge compiled Vulkan driver cache (.vkpc) to allow a clean re-compilation"
-                      class="py-2.5 px-3.5 rounded-xl bg-darkControl hover:bg-rose-950/40 text-slate-300 hover:text-rose-300 text-xs font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none select-none shadow-sm"
+                      class="py-2.5 px-3.5 rounded-xl bg-darkControl hover:bg-rose-950/40 text-slate-300 hover:text-rose-300 text-xs font-bold tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none select-none"
                     >
                       <svg
                         class="w-3.5 h-3.5 text-rose-400 shrink-0"
@@ -3134,8 +3119,7 @@
                     </svg>
                     <span
                       ><span class="text-amber-300">Work in progress:</span>
-                      Pipeline precompilation is still expanding. Not all
-                      in-game pipelines have been discovered yet.</span
+                      Not all pipelines are covered yet.</span
                     >
                   </p>
 
@@ -3155,7 +3139,7 @@
                           >Shader Cache Monitor</span
                         >
                         <span
-                          class="text-[9px] px-1 py-0.2 rounded-md bg-amber-900/60 text-amber-300 font-mono"
+                          class="ui-tag ui-tag-xs bg-amber-900/60 text-amber-300 font-mono"
                           >Dev Only</span
                         >
                       </div>
@@ -3233,13 +3217,13 @@
       <!-- Footer Controls (Centered Launch Button + Active Save Pill) -->
       <footer
         id="appFooter"
-        class="relative px-6 py-[22px] bg-darkCard/80 flex items-center justify-center shrink-0 rounded-b-xl"
+        class="relative px-6 py-4 bg-darkCard/80 flex items-center justify-center shrink-0 rounded-b-xl"
       >
         <button
           id="footerActiveSaveBtn"
           type="button"
           title="Click to manage save profiles"
-          class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-darkControl/80 hover:bg-darkControl border border-darkBorder/60 text-xs text-slate-300 hover:text-white transition-all cursor-pointer absolute left-6 max-w-[220px]"
+          class="hidden sm:inline-flex items-center gap-2 h-8 px-3 rounded-xl bg-darkControl/80 hover:bg-darkControl text-xs text-slate-300 hover:text-white leading-none transition-all cursor-pointer absolute left-6 max-w-[220px]"
         >
           <span class="w-2 h-2 rounded-full bg-[#6da712] shrink-0"></span>
           <span class="text-slate-400 shrink-0">Save:</span>
@@ -3249,7 +3233,7 @@
         <button
           id="btnLaunch"
           type="button"
-          class="w-full max-w-sm h-11 py-3 px-8 rounded-xl bg-[#6da712] hover:bg-[#7cb818] text-white text-sm font-bold tracking-wider flex items-center justify-center space-x-2 transition-all disabled:opacity-50 disabled:pointer-events-none shadow-lg"
+          class="w-full max-w-sm h-11 py-3 px-8 rounded-xl bg-[#6da712] hover:bg-[#7cb818] text-white text-sm font-bold tracking-wider flex items-center justify-center space-x-2 transition-all disabled:opacity-50 disabled:pointer-events-none"
         >
           <svg
             class="w-4 h-4 shrink-0"
@@ -3298,8 +3282,7 @@
                   Vulkan Shader Precompilation
                 </h3>
                 <p class="text-[11px] text-slate-400">
-                  Compiling graphics pipeline caches to eliminate runtime
-                  stutter
+                  Reduces in-game stutter.
                 </p>
               </div>
             </div>
@@ -3394,7 +3377,7 @@
             <button
               id="btnPrecompileDone"
               type="button"
-              class="px-5 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer shadow-sm disabled:opacity-50 disabled:pointer-events-none"
+              class="px-5 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             >
               Close
             </button>
@@ -3556,7 +3539,7 @@
             <button
               id="btnUpdateNow"
               type="button"
-              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <svg
                 class="w-3.5 h-3.5 text-white"
@@ -3661,7 +3644,7 @@
             <button
               id="btnCleanUpdateGoToSetup"
               type="button"
-              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer shadow-sm"
+              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer"
             >
               Go to Setup Game
             </button>
@@ -3734,7 +3717,7 @@
             <button
               id="btnAppDialogConfirm"
               type="button"
-              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer shadow-sm"
+              class="px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer"
             >
               OK
             </button>
@@ -3763,7 +3746,7 @@
 
           <div class="space-y-3">
             <p id="saveNameModalDesc" class="text-xs text-slate-300 leading-relaxed">
-              Create a fresh save profile with isolated game progress and achievements.
+              New profile with its own progress.
             </p>
             <div class="space-y-1.5">
               <label for="saveNameInput" class="block text-xs font-semibold text-slate-200">
@@ -3774,10 +3757,10 @@
                 type="text"
                 maxlength="64"
                 placeholder="e.g. Chapter 3, Player 2, Before Boss..."
-                class="w-full h-10 bg-darkControl border border-darkBorder/80 focus:border-accent rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none"
+                class="w-full h-10 bg-darkControl rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none"
               />
               <p id="saveNameDefaultHint" class="text-[11px] text-slate-400">
-                Leave blank to let the launcher assign a default name automatically.
+                Leave blank for an automatic name.
               </p>
             </div>
 
@@ -3806,7 +3789,7 @@
             <button
               id="btnConfirmSaveName"
               type="button"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer shadow-sm"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer"
             >
               Create Save
             </button>
@@ -3838,7 +3821,7 @@
 
           <div class="space-y-3.5">
             <!-- Package summary -->
-            <div class="bg-darkBg/70 rounded-xl p-3 border border-darkBorder/50 space-y-2">
+            <div class="bg-darkBg/70 rounded-xl p-3 space-y-2">
               <div class="flex items-center justify-between gap-2">
                 <span id="importFileName" class="text-xs font-mono text-white truncate">save.savistic</span>
                 <span id="importExportedAt" class="text-[10px] font-mono text-slate-400 shrink-0"></span>
@@ -3856,10 +3839,10 @@
                 type="text"
                 maxlength="64"
                 placeholder="Leave blank for default name..."
-                class="w-full h-10 bg-darkControl border border-darkBorder/80 focus:border-accent rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none"
+                class="w-full h-10 bg-darkControl rounded-xl px-3 text-xs text-white placeholder-slate-500 focus:outline-none"
               />
               <p class="text-[11px] text-slate-400">
-                Imported saves are added as a new profile so your existing saves are never overwritten.
+                Imported saves never overwrite existing ones.
               </p>
             </div>
 
@@ -3877,7 +3860,7 @@
             <!-- Bundled Launcher Settings Choice -->
             <div
               id="importLauncherConfigSection"
-              class="hidden rounded-xl bg-darkBg/60 border border-darkBorder/60 p-3 space-y-2.5"
+              class="hidden rounded-xl bg-darkBg/60 p-3 space-y-2.5"
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-accent uppercase tracking-wider">Launcher Settings Included</span>
@@ -3885,7 +3868,7 @@
               <div id="importConfigSummaryBadges" class="flex flex-wrap gap-1.5"></div>
 
               <div class="space-y-2 pt-1">
-                <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-darkControl/60 hover:bg-darkControl border border-darkBorder/50 cursor-pointer">
+                <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-darkControl/60 hover:bg-darkControl cursor-pointer">
                   <input
                     type="radio"
                     name="importLauncherConfigMode"
@@ -3899,7 +3882,7 @@
                   </div>
                 </label>
 
-                <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-darkControl/60 hover:bg-darkControl border border-darkBorder/50 cursor-pointer">
+                <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-darkControl/60 hover:bg-darkControl cursor-pointer">
                   <input
                     type="radio"
                     name="importLauncherConfigMode"
@@ -3933,7 +3916,7 @@
             <button
               id="btnConfirmImportSave"
               type="button"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer shadow-sm"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer"
             >
               Import Save
             </button>
@@ -3980,7 +3963,7 @@
             <button
               id="btnConfirmDeleteSave"
               type="button"
-              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer shadow-sm"
+              class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer"
             >
               Delete Permanently
             </button>

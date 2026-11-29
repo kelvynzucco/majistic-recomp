@@ -259,6 +259,13 @@ const elements = {
   savesFeedbackText: document.getElementById("savesFeedbackText"),
   btnDismissSavesFeedback: document.getElementById("btnDismissSavesFeedback"),
   savesProfilesList: document.getElementById("savesProfilesList"),
+  savesAchievementsPanel: document.getElementById("savesAchievementsPanel"),
+  achSelectedProfileName: document.getElementById("achSelectedProfileName"),
+  achSummaryCount: document.getElementById("achSummaryCount"),
+  achSummaryGamerscore: document.getElementById("achSummaryGamerscore"),
+  achProgressBar: document.getElementById("achProgressBar"),
+  achFilterGroup: document.getElementById("achFilterGroup"),
+  savesAchievementsList: document.getElementById("savesAchievementsList"),
 
   saveNameModal: document.getElementById("saveNameModal"),
   saveNameModalTitle: document.getElementById("saveNameModalTitle"),
@@ -532,13 +539,13 @@ function showAppDialog({
     elements.btnAppDialogConfirm.textContent = confirmText;
     if (variant === "warning") {
       elements.btnAppDialogConfirm.className =
-        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition-all cursor-pointer shadow-sm";
+        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-amber-600 hover:bg-amber-500 transition-all cursor-pointer";
     } else if (variant === "info") {
       elements.btnAppDialogConfirm.className =
-        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer shadow-sm";
+        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-accent hover:bg-[#7cb818] transition-all cursor-pointer";
     } else {
       elements.btnAppDialogConfirm.className =
-        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer shadow-sm";
+        "px-4 py-1.5 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 transition-all cursor-pointer";
     }
   }
 
@@ -590,9 +597,9 @@ document.addEventListener("keydown", (e) => {
 // ==========================================
 function switchTab(tab) {
   const activeClass =
-    "w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold bg-[#6da712]/20 text-[#b5de63] transition-all duration-200 cursor-pointer shadow-sm text-left";
+    "nav-btn nav-btn-active";
   const inactiveClass =
-    "w-full h-11 flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-slate-400 hover:text-slate-200 hover:bg-darkControl/60 transition-all duration-200 cursor-pointer text-left";
+    "nav-btn";
 
   let target = tab === "settings" ? "graphics" : tab;
   if (!isDevModeCached && (target === "shadow" || target === "atmosphere")) {
@@ -732,7 +739,6 @@ function updateSliderFill(slider) {
   const range = maxVal - minVal;
   const pct = range > 0 ? Math.max(0, Math.min(100, ((currentVal - minVal) / range) * 100)) : 0;
   slider.style.setProperty("--slider-pct", `${pct}%`);
-  slider.style.background = `linear-gradient(to right, #38bdf8 0%, #38bdf8 ${pct}%, #232734 ${pct}%, #232734 100%)`;
 }
 
 function updateAllSliderFills() {
@@ -1174,7 +1180,7 @@ async function updateGameStatus() {
       // Update Header Badge
       if (status.isReady) {
         elements.gameStatusBadge.className =
-          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-normal border bg-[#6da712]/15 text-[#a3cc54] border-[#6da712]/40 select-none";
+          "ui-tag ui-tag-md gap-1.5 bg-[#6da712]/15 text-[#a3cc54] font-normal";
         elements.gameStatusBadge.innerHTML = `
           <span class="w-2 h-2 rounded-full bg-[#6da712]"></span>
           <span>Game Ready</span>
@@ -1187,7 +1193,7 @@ async function updateGameStatus() {
         elements.btnLaunchText.textContent = "LAUNCH GAME";
       } else {
         elements.gameStatusBadge.className =
-          "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-normal border bg-amber-950/60 text-amber-300 border-amber-800/80 select-none";
+          "ui-tag ui-tag-md gap-1.5 bg-amber-950/60 text-amber-300 font-normal";
         elements.gameStatusBadge.innerHTML = `
           <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
           <span>Setup Required</span>
@@ -1863,7 +1869,7 @@ const GRAPHICS_PRESETS = {
   low: {
     label: "Native",
     description:
-      "Xbox 360 Native — 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance.",
+      "Original console look. 720p, 30 FPS.",
     values: {
       RenderScale: 1,
       FrameRateMode: "30",
@@ -1887,7 +1893,7 @@ const GRAPHICS_PRESETS = {
   medium: {
     label: "Medium",
     description:
-      "Balanced 720p — 1x (720p) + FSR 1.0, 60 FPS, FXAA Default, 1x Shadows (2x2 PCF), Lush Foliage (0.25), Native DoF, 1.0x Draw Distance.",
+      "Balanced. 720p with FSR, 60 FPS.",
     values: {
       RenderScale: 1,
       FrameRateMode: "60",
@@ -1911,7 +1917,7 @@ const GRAPHICS_PRESETS = {
   high: {
     label: "High",
     description:
-      "High 1440p — 2x (1440p), 60 FPS, FXAA Quality, 2x Shadows (4x4 PCF), Optical Bokeh, 3.0x Draw Distance.",
+      "Sharp. 1440p, 60 FPS.",
     values: {
       RenderScale: 2,
       FrameRateMode: "60",
@@ -1935,7 +1941,7 @@ const GRAPHICS_PRESETS = {
   ultra: {
     label: "Ultra",
     description:
-      "Maximum 4K — 3x (4K), 60 FPS, FXAA Quality, 4x Shadows (6x6 PCF), Optical Bokeh, Smooth Foliage, 3.0x Draw Distance.",
+      "Maximum. 4K, 60 FPS.",
     values: {
       RenderScale: 3,
       FrameRateMode: "60",
@@ -1994,8 +2000,8 @@ function updateGraphicsPresetUI(settingsOverride = null) {
     const key = btn.getAttribute("data-graphics-preset");
     const isActive = key === activeKey;
     btn.className = isActive
-      ? "graphics-preset-btn px-3 py-1 rounded-md text-xs font-bold bg-[#6da712]/25 text-[#b5de63] border border-[#6da712]/50 shadow-sm transition-all cursor-pointer"
-      : "graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer";
+      ? "graphics-preset-btn px-3 py-1 rounded-md text-xs font-bold bg-[#6da712]/25 text-[#b5de63] transition-all cursor-pointer"
+      : "graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all cursor-pointer";
     btn.setAttribute("aria-pressed", isActive ? "true" : "false");
   });
 
@@ -2005,7 +2011,7 @@ function updateGraphicsPresetUI(settingsOverride = null) {
   if (elements.presetDescription) {
     elements.presetDescription.textContent = activeKey
       ? GRAPHICS_PRESETS[activeKey].description
-      : "Custom configuration — one or more quality settings differ from the built-in presets.";
+      : "Custom settings.";
   }
 }
 
@@ -2064,10 +2070,8 @@ function updateShadowDefaultButtons() {
       isDefault = Math.abs(parseFloat(el.value) - spec.value) < spec.tol;
     }
     btn.classList.toggle("text-slate-500", isDefault);
-    btn.classList.toggle("border-darkBorder/60", isDefault);
-    btn.classList.toggle("bg-darkPanel/80", isDefault);
+    btn.classList.toggle("bg-darkControl/80", isDefault);
     btn.classList.toggle("text-accent", !isDefault);
-    btn.classList.toggle("border-accent/40", !isDefault);
     btn.classList.toggle("bg-accent/10", !isDefault);
   });
 }
@@ -2293,7 +2297,7 @@ function setUpdateBtnState(state, text) {
       btnIcon.innerHTML = `<path fill="currentColor" d="M12.0789 2.25C7.28537 2.25 3.34474 5.913 2.96052 10.5833H1.99999C1.69611 10.5833 1.42226 10.7667 1.30652 11.0477C1.19078 11.3287 1.25603 11.6517 1.47175 11.8657L3.15156 13.5324C3.44397 13.8225 3.91564 13.8225 4.20805 13.5324L5.88786 11.8657C6.10358 11.6517 6.16883 11.3287 6.05309 11.0477C5.93735 10.7667 5.6635 10.5833 5.35961 10.5833H4.46677C4.84649 6.75167 8.10476 3.75 12.0789 3.75C14.8484 3.75 17.2727 5.20845 18.6156 7.39279C18.8325 7.74565 19.2944 7.85585 19.6473 7.63892C20.0001 7.42199 20.1103 6.96007 19.8934 6.60721C18.287 3.99427 15.3873 2.25 12.0789 2.25Z"/><path fill="currentColor" d="M20.8411 10.4666C20.5489 10.1778 20.0788 10.1778 19.7867 10.4666L18.1004 12.1333C17.8841 12.3471 17.8183 12.6703 17.9339 12.9517C18.0495 13.233 18.3235 13.4167 18.6277 13.4167H19.5268C19.1455 17.2462 15.8759 20.25 11.8827 20.25C9.10023 20.25 6.66583 18.7903 5.31793 16.6061C5.10039 16.2536 4.6383 16.1442 4.2858 16.3618C3.93331 16.5793 3.8239 17.0414 4.04143 17.3939C5.65404 20.007 8.56403 21.75 11.8827 21.75C16.6906 21.75 20.6474 18.0892 21.0331 13.4167H22.0001C22.3043 13.4167 22.5783 13.233 22.6939 12.9517C22.8094 12.6703 22.7437 12.3471 22.5273 12.1333L20.8411 10.4666Z"/>`;
     }
     btn.disabled = true;
-    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-darkControl/60 bg-darkControl/50 text-slate-400 text-xs font-normal select-none cursor-wait focus:outline-none";
+    btn.className = "inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-darkControl/50 text-slate-400 text-xs font-normal leading-none select-none cursor-wait focus:outline-none";
   } else if (state === "up-to-date") {
     btnText.textContent = text || "Up to Date";
     if (btnIcon) {
@@ -2301,7 +2305,7 @@ function setUpdateBtnState(state, text) {
       btnIcon.innerHTML = `<path fill="currentColor" fill-rule="evenodd" d="M22 12C22 17.5228 17.5228 22 12 22C6.47715 22 2 17.5228 2 12C2 6.47715 6.47715 2 12 2C17.5228 2 22 6.47715 22 12ZM16.0303 8.96967C16.3232 9.26256 16.3232 9.73744 16.0303 10.0303L11.0303 15.0303C10.7374 15.3232 10.2626 15.3232 9.96967 15.0303L7.96967 13.0303C7.67678 12.7374 7.67678 12.2626 7.96967 11.9697C8.26256 11.6768 8.73744 11.6768 9.03033 11.9697L10.5 13.4393L12.7348 11.2045L14.9697 8.96967C15.2626 8.67678 15.7374 8.67678 16.0303 8.96967Z" clip-rule="evenodd"/>`;
     }
     btn.disabled = false;
-    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-800/60 bg-emerald-950/40 text-emerald-400 text-xs font-normal transition-all select-none cursor-pointer focus:outline-none";
+    btn.className = "inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-emerald-950/40 text-emerald-400 text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none";
   } else if (state === "available") {
     btnText.textContent = text || "Update Available";
     if (btnIcon) {
@@ -2309,7 +2313,7 @@ function setUpdateBtnState(state, text) {
       btnIcon.innerHTML = `<path fill="currentColor" fill-rule="evenodd" d="M2 12C2 7.28595 2 4.92893 3.46447 3.46447C4.92893 2 7.28595 2 12 2C16.714 2 19.0711 2 20.5355 3.46447C22 4.92893 22 7.28595 22 12C22 16.714 22 19.0711 20.5355 20.5355C19.0711 22 16.714 22 12 22C7.28595 22 4.92893 22 3.46447 20.5355C2 19.0711 2 16.714 2 12ZM12 6.25C12.4142 6.25 12.75 6.58579 12.75 7V12.1893L14.4697 10.4697C14.7626 10.1768 15.2374 10.1768 15.5303 10.4697C15.8232 10.7626 15.8232 11.2374 15.5303 11.5303L12.5303 14.5303C12.3897 14.671 12.1989 14.75 12 14.75C11.8011 14.75 11.6103 14.671 11.4697 14.5303L8.46967 11.5303C8.17678 11.2374 8.17678 10.7626 8.46967 10.4697C8.76256 10.1768 9.23744 10.1768 9.53033 10.4697L11.25 12.1893V7C11.25 6.58579 11.5858 6.25 12 6.25ZM8 16.25C7.58579 16.25 7.25 16.5858 7.25 17C7.25 17.4142 7.58579 17.75 8 17.75H16C16.4142 17.75 16.75 17.4142 16.75 17C16.75 16.5858 16.4142 16.25 16 16.25H8Z" clip-rule="evenodd"/>`;
     }
     btn.disabled = false;
-    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-accent/50 bg-accent/20 hover:bg-accent/30 text-accent hover:text-white text-xs font-normal transition-all select-none cursor-pointer focus:outline-none";
+    btn.className = "inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-accent/20 hover:bg-accent/30 text-accent hover:text-white text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none";
   } else if (state === "error") {
     btnText.textContent = text || "Check Failed";
     if (btnIcon) {
@@ -2317,7 +2321,7 @@ function setUpdateBtnState(state, text) {
       btnIcon.innerHTML = `<path fill="currentColor" fill-rule="evenodd" d="M22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12ZM12 6.25C12.4142 6.25 12.75 6.58579 12.75 7V13C12.75 13.4142 12.4142 13.75 12 13.75C11.5858 13.75 11.25 13.4142 11.25 13V7C11.25 6.58579 11.5858 6.25 12 6.25ZM12 17C12.5523 17 13 16.5523 13 16C13 15.4477 12.5523 15 12 15C11.4477 15 11 15.4477 11 16C11 16.5523 11.4477 17 12 17Z" clip-rule="evenodd"/>`;
     }
     btn.disabled = false;
-    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-800/60 bg-rose-950/40 text-rose-400 text-xs font-normal transition-all select-none cursor-pointer focus:outline-none";
+    btn.className = "inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-rose-950/40 text-rose-400 text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none";
   } else {
     // default
     btnText.textContent = "Check for Updates";
@@ -2326,7 +2330,7 @@ function setUpdateBtnState(state, text) {
       btnIcon.innerHTML = `<path fill="currentColor" d="M12.0789 2.25C7.28537 2.25 3.34474 5.913 2.96052 10.5833H1.99999C1.69611 10.5833 1.42226 10.7667 1.30652 11.0477C1.19078 11.3287 1.25603 11.6517 1.47175 11.8657L3.15156 13.5324C3.44397 13.8225 3.91564 13.8225 4.20805 13.5324L5.88786 11.8657C6.10358 11.6517 6.16883 11.3287 6.05309 11.0477C5.93735 10.7667 5.6635 10.5833 5.35961 10.5833H4.46677C4.84649 6.75167 8.10476 3.75 12.0789 3.75C14.8484 3.75 17.2727 5.20845 18.6156 7.39279C18.8325 7.74565 19.2944 7.85585 19.6473 7.63892C20.0001 7.42199 20.1103 6.96007 19.8934 6.60721C18.287 3.99427 15.3873 2.25 12.0789 2.25Z"/><path fill="currentColor" d="M20.8411 10.4666C20.5489 10.1778 20.0788 10.1778 19.7867 10.4666L18.1004 12.1333C17.8841 12.3471 17.8183 12.6703 17.9339 12.9517C18.0495 13.233 18.3235 13.4167 18.6277 13.4167H19.5268C19.1455 17.2462 15.8759 20.25 11.8827 20.25C9.10023 20.25 6.66583 18.7903 5.31793 16.6061C5.10039 16.2536 4.6383 16.1442 4.2858 16.3618C3.93331 16.5793 3.8239 17.0414 4.04143 17.3939C5.65404 20.007 8.56403 21.75 11.8827 21.75C16.6906 21.75 20.6474 18.0892 21.0331 13.4167H22.0001C22.3043 13.4167 22.5783 13.233 22.6939 12.9517C22.8094 12.6703 22.7437 12.3471 22.5273 12.1333L20.8411 10.4666Z"/>`;
     }
     btn.disabled = false;
-    btn.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-darkBorder/60 bg-darkControl/80 hover:bg-darkControl text-slate-300 hover:text-white text-xs font-normal transition-all select-none cursor-pointer focus:outline-none";
+    btn.className = "inline-flex items-center gap-1.5 h-[26px] px-2.5 rounded-lg bg-darkControl/80 hover:bg-darkControl text-slate-300 hover:text-white text-xs font-normal leading-none transition-all select-none cursor-pointer focus:outline-none";
   }
 }
 
@@ -2703,6 +2707,9 @@ if (elements.toggleDevMode) {
 // Save Profiles & .savistic Management
 // ==========================================
 let saveProfilesState = null;
+let selectedSaveProfileId = null;
+let currentAchievementsView = null;
+let achievementFilter = "all";
 let saveNameModalContext = null; // { mode: 'new' | 'duplicate' | 'rename', profileId?: string }
 let pendingImportPreview = null;
 let pendingDeleteProfileId = null;
@@ -2724,9 +2731,10 @@ function showSavesFeedback(message, isError = false) {
     savesFeedbackTimer = null;
   }
   elements.savesFeedbackText.textContent = message;
+  elements.savesFeedbackBanner.title = message;
   elements.savesFeedbackBanner.className = isError
-    ? "flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs border bg-rose-950/60 border-rose-700/60 text-rose-200"
-    : "flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl text-xs border bg-[#6da712]/15 border-[#6da712]/50 text-[#c9eb86]";
+    ? "inline-flex items-center gap-1.5 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none min-w-0 max-w-[60%] bg-rose-950/60 text-rose-200"
+    : "inline-flex items-center gap-1.5 h-[22px] px-2 rounded-md text-[10px] font-medium leading-none min-w-0 max-w-[60%] bg-[#6da712]/20 text-[#c9eb86]";
   savesFeedbackTimer = setTimeout(() => {
     elements.savesFeedbackBanner?.classList.add("hidden");
   }, isError ? 8000 : 5000);
@@ -2766,7 +2774,14 @@ function applySaveProfilesState(state) {
     elements.savesGameRunningBanner.classList.toggle("hidden", !state.gameRunning);
   }
 
+  selectedSaveProfileId = state.activeProfileId || profiles[0]?.id || null;
+
   renderSaveProfiles(state);
+  if (selectedSaveProfileId) {
+    loadSelectedProfileAchievements(selectedSaveProfileId);
+  } else {
+    renderAchievementsEmpty("No save profile selected.");
+  }
 }
 
 function renderSaveProfiles(state) {
@@ -2777,127 +2792,248 @@ function renderSaveProfiles(state) {
 
   if (profiles.length === 0) {
     elements.savesProfilesList.innerHTML = `
-      <div class="bg-darkCard rounded-xl p-6 text-center text-xs text-slate-400 border border-darkBorder/40">
+      <div class="rounded-xl p-5 text-center text-xs text-slate-400 bg-darkControl/30">
         No save profiles found. Click <strong class="text-white">New Save</strong> to create one.
       </div>
     `;
     return;
   }
 
-  // Sort active profile first, then preserve order
+  // Sort by most recently updated first (keep active profile in place)
   const ordered = [...profiles].sort((a, b) => {
-    if (a.isActive && !b.isActive) return -1;
-    if (!a.isActive && b.isActive) return 1;
-    if (a.isDefault && !b.isDefault) return -1;
-    if (!a.isDefault && b.isDefault) return 1;
-    return 0;
+    const msDiff = (b.lastModifiedMs || 0) - (a.lastModifiedMs || 0);
+    if (msDiff !== 0) return msDiff;
+    const tb = b.lastModified || b.createdAt || "";
+    const ta = a.lastModified || a.createdAt || "";
+    return tb.localeCompare(ta);
   });
 
   elements.savesProfilesList.innerHTML = ordered
     .map((p) => {
       const cardClasses = p.isActive
-        ? "bg-[#6da712]/10 border border-[#6da712]/50 shadow-sm"
-        : "bg-darkCard border border-darkBorder/50 hover:border-slate-600/80";
+        ? "bg-[#6da712]/15"
+        : "bg-darkControl/45 hover:bg-darkControl/80";
+
+      const dotClass = p.isActive ? "bg-[#6da712]" : "bg-slate-600";
 
       const slotText = p.hasSaveData
-        ? `${p.saveSlotCount} save ${p.saveSlotCount === 1 ? "file" : "files"} · ${escapeHtml(p.sizeFormatted)}`
-        : "Empty (New Game)";
+        ? `${p.saveSlotCount} ${p.saveSlotCount === 1 ? "file" : "files"} · ${escapeHtml(p.sizeFormatted)}`
+        : "Empty";
 
       const achText = p.achievementCount > 0
-        ? `${p.achievementCount} ${p.achievementCount === 1 ? "achievement" : "achievements"}`
-        : "No achievements";
+        ? `${p.achievementCount} ${p.achievementCount === 1 ? "ach" : "achs"}`
+        : "0 achs";
 
       const timeText = p.lastModified
         ? `Updated ${escapeHtml(p.lastModified)}`
         : `Created ${escapeHtml(p.createdAt)}`;
 
       const activeBadge = p.isActive
-        ? `<span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-[#6da712]/25 text-[#b5de63] border border-[#6da712]/50">Active</span>`
+        ? `<span class="ui-tag ui-tag-sm font-bold uppercase tracking-wider bg-[#6da712]/25 text-[#b5de63]">Active</span>`
         : "";
 
       const defaultBadge = p.isDefault
-        ? `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/60">Default</span>`
+        ? `<span class="ui-tag ui-tag-sm font-mono bg-slate-800 text-slate-400">Default</span>`
         : "";
 
-      const activateBtn = p.isActive
-        ? ""
-        : `<button
-            type="button"
-            data-save-action="activate"
-            data-profile-id="${escapeHtml(p.id)}"
-            ${gameRunning ? "disabled" : ""}
-            class="h-8 px-3 rounded-lg bg-[#6da712]/20 hover:bg-[#6da712] text-[#b5de63] hover:text-white border border-[#6da712]/40 text-xs font-bold transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-          >
-            Set Active
-          </button>`;
-
       return `
-        <div class="rounded-xl p-3.5 transition-all ${cardClasses}">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="min-w-0 flex-1 space-y-1.5">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-sm font-bold text-white truncate max-w-[320px]" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
-                ${activeBadge}
-                ${defaultBadge}
-              </div>
-              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
-                <span class="${p.hasSaveData ? "text-slate-300" : "text-slate-500"}">${slotText}</span>
-                <span class="text-slate-600">&bull;</span>
-                <span class="${p.achievementCount > 0 ? "text-amber-300/90" : "text-slate-500"}">${achText}</span>
-                <span class="text-slate-600">&bull;</span>
-                <span class="font-mono text-[10px] text-slate-400">${timeText}</span>
-              </div>
+        <div data-profile-card="${escapeHtml(p.id)}" class="rounded-xl p-3 transition-all cursor-pointer space-y-2 ${cardClasses}">
+          <div class="min-w-0 space-y-1">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="w-2 h-2 rounded-full shrink-0 ${dotClass}"></span>
+              <span class="text-xs font-bold text-white truncate max-w-[180px]" title="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+              ${activeBadge}
+              ${defaultBadge}
             </div>
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 pl-4">
+              <span class="${p.hasSaveData ? "text-slate-300" : "text-slate-500"}">${slotText}</span>
+              <span class="text-slate-600">&bull;</span>
+              <span class="${p.achievementCount > 0 ? "text-amber-300/90" : "text-slate-500"}">${achText}</span>
+              <span class="text-slate-600">&bull;</span>
+              <span class="font-mono text-[10px] text-slate-500">${timeText}</span>
+            </div>
+          </div>
 
-            <div class="flex items-center gap-1.5 shrink-0">
-              ${activateBtn}
-              <button
-                type="button"
-                data-save-action="duplicate"
-                data-profile-id="${escapeHtml(p.id)}"
-                title="Create a snapshot copy of this save"
-                ${gameRunning ? "disabled" : ""}
-                class="h-8 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white border border-darkBorder/60 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-              >
-                Duplicate
-              </button>
-              <button
-                type="button"
-                data-save-action="rename"
-                data-profile-id="${escapeHtml(p.id)}"
-                title="Rename this save profile"
-                class="h-8 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-300 hover:text-white border border-darkBorder/60 text-xs font-semibold transition-all cursor-pointer"
-              >
-                Rename
-              </button>
-              <button
-                type="button"
-                data-save-action="export"
-                data-profile-id="${escapeHtml(p.id)}"
-                title="Export save, achievements &amp; launcher config as .savistic"
-                ${gameRunning ? "disabled" : ""}
-                class="h-8 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white border border-darkBorder/60 text-xs font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
-              >
-                Export
-              </button>
-              <button
-                type="button"
-                data-save-action="delete"
-                data-profile-id="${escapeHtml(p.id)}"
-                title="${canDelete ? "Delete save profile" : "Cannot delete the only remaining save"}"
-                ${canDelete ? "" : "disabled"}
-                class="h-8 w-8 rounded-lg bg-darkControl hover:bg-rose-900/70 text-slate-400 hover:text-rose-200 border border-darkBorder/60 hover:border-rose-700/60 flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
-              >
-                <svg class="w-4 h-4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
-                  <path fill-rule="evenodd" d="M9.5 2.75C8.5335 2.75 7.75 3.5335 7.75 4.5V5.25H4.5C4.08579 5.25 3.75 5.58579 3.75 6C3.75 6.41421 4.08579 6.75 4.5 6.75H5.29168L6.1052 18.9529C6.21242 20.5612 7.54779 21.8125 9.1597 21.8125H14.8403C16.4522 21.8125 17.7876 20.5612 17.8948 18.9529L18.7083 6.75H19.5C19.9142 6.75 20.25 6.41421 20.25 6C20.25 5.58579 19.9142 5.25 19.5 5.25H16.25V4.5C16.25 3.5335 15.4665 2.75 14.5 2.75H9.5ZM9.25 4.5C9.25 4.36193 9.36193 4.25 9.5 4.25H14.5C14.6381 4.25 14.75 4.36193 14.75 4.5V5.25H9.25V4.5ZM10.25 10C10.25 9.58579 9.91421 9.25 9.5 9.25C9.08579 9.25 8.75 9.58579 8.75 10V17C8.75 17.4142 9.08579 17.75 9.5 17.75C9.91421 17.75 10.25 17.4142 10.25 17V10ZM15.25 10C15.25 9.58579 14.9142 9.25 14.5 9.25C14.0858 9.25 13.75 9.58579 13.75 10V17C13.75 17.4142 14.0858 17.75 14.5 17.75C14.9142 17.75 15.25 17.4142 15.25 17V10Z" clip-rule="evenodd" />
-                </svg>
-              </button>
-            </div>
+          <div class="flex items-center flex-wrap gap-1.5 pt-1.5 border-t border-darkBorder/30">
+            <button
+              type="button"
+              data-save-action="duplicate"
+              data-profile-id="${escapeHtml(p.id)}"
+              title="Create a snapshot copy of this save"
+              ${gameRunning ? "disabled" : ""}
+              class="h-7 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            >
+              Duplicate
+            </button>
+            <button
+              type="button"
+              data-save-action="rename"
+              data-profile-id="${escapeHtml(p.id)}"
+              title="Rename this save profile"
+              class="h-7 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-300 hover:text-white text-[11px] font-semibold transition-all cursor-pointer"
+            >
+              Rename
+            </button>
+            <button
+              type="button"
+              data-save-action="export"
+              data-profile-id="${escapeHtml(p.id)}"
+              title="Export save, achievements &amp; launcher config as .savistic"
+              ${gameRunning ? "disabled" : ""}
+              class="h-7 px-2.5 rounded-lg bg-darkControl hover:bg-slate-700 text-slate-200 hover:text-white text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-40 disabled:pointer-events-none"
+            >
+              Export
+            </button>
+            <button
+              type="button"
+              data-save-action="delete"
+              data-profile-id="${escapeHtml(p.id)}"
+              title="${canDelete ? "Delete save profile" : "Cannot delete the only remaining save"}"
+              ${canDelete ? "" : "disabled"}
+              class="h-7 w-7 ml-auto rounded-lg bg-darkControl hover:bg-rose-900/70 text-slate-400 hover:text-rose-200 flex items-center justify-center transition-all cursor-pointer disabled:opacity-30 disabled:pointer-events-none"
+            >
+              <svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                <path fill-rule="evenodd" d="M9.5 2.75C8.5335 2.75 7.75 3.5335 7.75 4.5V5.25H4.5C4.08579 5.25 3.75 5.58579 3.75 6C3.75 6.41421 4.08579 6.75 4.5 6.75H5.29168L6.1052 18.9529C6.21242 20.5612 7.54779 21.8125 9.1597 21.8125H14.8403C16.4522 21.8125 17.7876 20.5612 17.8948 18.9529L18.7083 6.75H19.5C19.9142 6.75 20.25 6.41421 20.25 6C20.25 5.58579 19.9142 5.25 19.5 5.25H16.25V4.5C16.25 3.5335 15.4665 2.75 14.5 2.75H9.5ZM9.25 4.5C9.25 4.36193 9.36193 4.25 9.5 4.25H14.5C14.6381 4.25 14.75 4.36193 14.75 4.5V5.25H9.25V4.5ZM10.25 10C10.25 9.58579 9.91421 9.25 9.5 9.25C9.08579 9.25 8.75 9.58579 8.75 10V17C8.75 17.4142 9.08579 17.75 9.5 17.75C9.91421 17.75 10.25 17.4142 10.25 17V10ZM15.25 10C15.25 9.58579 14.9142 9.25 14.5 9.25C14.0858 9.25 13.75 9.58579 13.75 10V17C13.75 17.4142 14.0858 17.75 14.5 17.75C14.9142 17.75 15.25 17.4142 15.25 17V10Z" clip-rule="evenodd" />
+              </svg>
+            </button>
           </div>
         </div>
       `;
     })
     .join("");
+}
+
+function renderAchievementsEmpty(message) {
+  if (!elements.savesAchievementsList) return;
+  elements.savesAchievementsList.innerHTML = `
+    <div class="rounded-xl p-6 text-center text-xs text-slate-400 bg-darkControl/30">
+      ${escapeHtml(message)}
+    </div>
+  `;
+}
+
+function updateAchievementFilterButtons(total = 0, unlocked = 0) {
+  const locked = Math.max(0, total - unlocked);
+  const labels = {
+    all: `All (${total})`,
+    unlocked: `Unlocked (${unlocked})`,
+    locked: `Missing (${locked})`,
+  };
+  document.querySelectorAll("[data-ach-filter]").forEach((btn) => {
+    const key = btn.dataset.achFilter;
+    const isActive = key === achievementFilter;
+    if (labels[key]) btn.textContent = labels[key];
+    btn.className = isActive
+      ? "ach-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#6da712]/25 text-[#b5de63] transition-all cursor-pointer"
+      : "ach-filter-btn px-2.5 py-1 rounded-md text-[11px] font-semibold text-slate-400 hover:text-slate-100 transition-all cursor-pointer";
+  });
+}
+
+function renderAchievementsPanel(view) {
+  if (!view || !elements.savesAchievementsList) return;
+  currentAchievementsView = view;
+
+  if (elements.achSelectedProfileName) {
+    elements.achSelectedProfileName.textContent = view.profileName || "Save";
+  }
+  if (elements.achSummaryCount) {
+    elements.achSummaryCount.textContent = `${view.unlockedCount} / ${view.totalCount}`;
+  }
+  if (elements.achSummaryGamerscore) {
+    elements.achSummaryGamerscore.textContent = `${view.earnedGamerscore} / ${view.totalGamerscore} G`;
+  }
+  if (elements.achProgressBar) {
+    const pct = view.totalCount > 0 ? Math.round((view.unlockedCount / view.totalCount) * 100) : 0;
+    elements.achProgressBar.style.width = `${pct}%`;
+  }
+
+  const allItems = Array.isArray(view.achievements) ? view.achievements : [];
+  updateAchievementFilterButtons(view.totalCount, view.unlockedCount);
+
+  if (!view.catalogAvailable && allItems.length === 0) {
+    renderAchievementsEmpty("Install the game in Setup Game to view achievements.");
+    return;
+  }
+
+  const filtered = allItems.filter((a) => {
+    if (achievementFilter === "unlocked") return a.unlocked;
+    if (achievementFilter === "locked") return !a.unlocked;
+    return true;
+  });
+
+  if (filtered.length === 0) {
+    const msg =
+      achievementFilter === "unlocked"
+        ? "No achievements unlocked in this save yet."
+        : achievementFilter === "locked"
+          ? "All achievements unlocked!"
+          : "No achievements found.";
+    renderAchievementsEmpty(msg);
+    return;
+  }
+
+  const icons = view.icons || {};
+  const fallbackTrophySvg = `
+    <svg class="w-6 h-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+      <path d="M5 3.75A.75.75 0 0 1 5.75 3h12.5a.75.75 0 0 1 .75.75V5h2.25a.75.75 0 0 1 .75.75v2.5A4.75 4.75 0 0 1 17.5 13h-.38a6.26 6.26 0 0 1-4.37 3.7V19.5h3a.75.75 0 0 1 0 1.5h-7.5a.75.75 0 0 1 0-1.5h3v-2.8A6.26 6.26 0 0 1 6.88 13H6.5A4.75 4.75 0 0 1 2 8.25v-2.5A.75.75 0 0 1 2.75 5H5V3.75Z"/>
+    </svg>
+  `;
+
+  const noticeHtml = !view.catalogAvailable
+    ? `<div class="rounded-lg px-3 py-2 text-[11px] bg-amber-950/40 text-amber-200">Game files missing — install the game to view full achievement names and icons.</div>`
+    : "";
+
+  elements.savesAchievementsList.innerHTML =
+    noticeHtml +
+    filtered
+      .map((a) => {
+        const iconSrc = icons[a.imageId] || icons[String(a.imageId)] || "";
+        const iconHtml = iconSrc
+          ? `<img src="${iconSrc}" alt="" class="w-11 h-11 rounded-lg object-cover shrink-0 ${a.unlocked ? "ach-icon-unlocked" : "ach-icon-locked"}" />`
+          : `<div class="w-11 h-11 rounded-lg bg-darkControl flex items-center justify-center shrink-0 ${a.unlocked ? "text-amber-400" : "ach-icon-locked text-slate-500"}">${fallbackTrophySvg}</div>`;
+
+        const rowClass = a.unlocked
+          ? "bg-[#6da712]/10"
+          : "bg-darkControl/35";
+
+        const gsBadgeClass = a.unlocked
+          ? "bg-amber-950/60 text-amber-300"
+          : "bg-darkControl text-slate-500";
+
+        const unlockDateHtml = a.unlocked && a.unlockedAt
+          ? `<span class="text-[10px] font-mono text-[#b5de63]/80 shrink-0">${escapeHtml(a.unlockedAt)}</span>`
+          : "";
+
+        return `
+          <div class="rounded-xl p-2.5 flex items-center gap-3 transition-all ${rowClass}">
+            ${iconHtml}
+            <div class="min-w-0 flex-1 space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold truncate ${a.unlocked ? "text-white" : "text-slate-400"}">${escapeHtml(a.label)}</span>
+                ${unlockDateHtml}
+              </div>
+              <p class="text-[11px] leading-snug ${a.unlocked ? "text-slate-300" : "text-slate-500"}">${escapeHtml(a.description)}</p>
+            </div>
+            <span class="ui-tag ui-tag-sm font-mono font-semibold shrink-0 ${gsBadgeClass}">
+              ${a.gamerscore}G
+            </span>
+          </div>
+        `;
+      })
+      .join("");
+}
+
+async function loadSelectedProfileAchievements(profileId) {
+  if (!profileId) return;
+  try {
+    const view = await invoke("get_profile_achievements", { profileId });
+    if (profileId === selectedSaveProfileId) {
+      renderAchievementsPanel(view);
+    }
+  } catch (err) {
+    console.warn("Failed to load profile achievements:", err);
+    renderAchievementsEmpty(`Could not load achievements: ${err}`);
+  }
 }
 
 async function loadSaveProfiles() {
@@ -3040,17 +3176,17 @@ function openImportSaveModal(preview) {
     const badges = [];
     badges.push(
       preview.saveSlotCount > 0
-        ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-200 border border-slate-700/70">${preview.saveSlotCount} save ${preview.saveSlotCount === 1 ? "file" : "files"}</span>`
-        : `<span class="text-[10px] px-2 py-0.5 rounded-md bg-slate-800 text-slate-400 border border-slate-700/70">Empty save</span>`
+        ? `<span class="ui-tag ui-tag-sm bg-slate-800 text-slate-200">${preview.saveSlotCount} save ${preview.saveSlotCount === 1 ? "file" : "files"}</span>`
+        : `<span class="ui-tag ui-tag-sm bg-slate-800 text-slate-400">Empty save</span>`
     );
     if (preview.hasAchievements) {
       badges.push(
-        `<span class="text-[10px] px-2 py-0.5 rounded-md bg-amber-950/60 text-amber-300 border border-amber-700/50">${preview.achievementCount} ${preview.achievementCount === 1 ? "achievement" : "achievements"}</span>`
+        `<span class="ui-tag ui-tag-sm bg-amber-950/60 text-amber-300">${preview.achievementCount} ${preview.achievementCount === 1 ? "achievement" : "achievements"}</span>`
       );
     }
     if (preview.hasLauncherConfig) {
       badges.push(
-        `<span class="text-[10px] px-2 py-0.5 rounded-md bg-[#6da712]/20 text-[#b5de63] border border-[#6da712]/40">Launcher Config Included</span>`
+        `<span class="ui-tag ui-tag-sm bg-[#6da712]/20 text-[#b5de63]">Launcher Config Included</span>`
       );
     }
     elements.importMetaBadges.innerHTML = badges.join("");
@@ -3086,7 +3222,7 @@ function openImportSaveModal(preview) {
       elements.importConfigSummaryBadges.innerHTML = pills
         .map(
           (label) =>
-            `<span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-darkControl text-slate-300 border border-darkBorder/50">${escapeHtml(label)}</span>`
+            `<span class="ui-tag ui-tag-sm font-mono bg-darkControl text-slate-300">${escapeHtml(label)}</span>`
         )
         .join("");
     }
@@ -3225,28 +3361,39 @@ if (elements.btnOpenSavesFolder) {
   });
 }
 
-// --- Event Delegation for Save Card Action Buttons ---
+// --- Event Delegation for Save Card Activation & Action Buttons ---
 if (elements.savesProfilesList) {
   elements.savesProfilesList.addEventListener("click", async (e) => {
     const btn = e.target.closest("button[data-save-action]");
-    if (!btn || btn.disabled) return;
+    if (!btn) {
+      const card = e.target.closest("[data-profile-card]");
+      if (!card) return;
+      const nextId = card.dataset.profileCard;
+      const profile = saveProfilesState?.profiles?.find((p) => p.id === nextId);
+      if (!profile || profile.isActive) return;
+
+      if (saveProfilesState?.gameRunning) {
+        showSavesFeedback("Close the game before switching active save.", true);
+        return;
+      }
+
+      try {
+        const state = await invoke("set_active_save_profile", { profileId: nextId });
+        applySaveProfilesState(state);
+        showSavesFeedback(`"${profile.name}" is now your active save.`);
+      } catch (err) {
+        showSavesFeedback(String(err), true);
+      }
+      return;
+    }
+
+    if (btn.disabled) return;
     const action = btn.dataset.saveAction;
     const profileId = btn.dataset.profileId;
     const profile = saveProfilesState?.profiles?.find((p) => p.id === profileId);
     if (!profile) return;
 
-    if (action === "activate") {
-      btn.disabled = true;
-      try {
-        const state = await invoke("set_active_save_profile", { profileId });
-        applySaveProfilesState(state);
-        showSavesFeedback(`"${profile.name}" is now your active save.`);
-      } catch (err) {
-        showSavesFeedback(String(err), true);
-      } finally {
-        btn.disabled = false;
-      }
-    } else if (action === "duplicate") {
+    if (action === "duplicate") {
       openSaveNameModal("duplicate", profile);
     } else if (action === "rename") {
       openSaveNameModal("rename", profile);
@@ -3264,6 +3411,20 @@ if (elements.savesProfilesList) {
       }
     } else if (action === "delete") {
       openDeleteSaveModal(profile);
+    }
+  });
+}
+
+if (elements.achFilterGroup) {
+  elements.achFilterGroup.addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-ach-filter]");
+    if (!btn) return;
+    const nextFilter = btn.dataset.achFilter;
+    if (nextFilter && nextFilter !== achievementFilter) {
+      achievementFilter = nextFilter;
+      if (currentAchievementsView) {
+        renderAchievementsPanel(currentAchievementsView);
+      }
     }
   });
 }

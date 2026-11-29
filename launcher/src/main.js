@@ -421,6 +421,12 @@ const elements = {
   btnBrowseIso: document.getElementById("btnBrowseIso"),
   chkCompileBinary: document.getElementById("chkCompileBinary"),
   btnStartBuild: document.getElementById("btnStartBuild"),
+  setupStatusTag: document.getElementById("setupStatusTag"),
+  setupStep1Badge: document.getElementById("setupStep1Badge"),
+  setupStep2Badge: document.getElementById("setupStep2Badge"),
+  setupStep3Badge: document.getElementById("setupStep3Badge"),
+  setupStep3Title: document.getElementById("setupStep3Title"),
+  setupStep3Desc: document.getElementById("setupStep3Desc"),
   buildProgressSection: document.getElementById("buildProgressSection"),
   buildSpinner: document.getElementById("buildSpinner"),
   buildStageText: document.getElementById("buildStageText"),
@@ -1036,6 +1042,7 @@ function populateForm(settings) {
     elements.txtIsoPath.value = settings.IsoPath || "";
     elements.txtIsoPath.title = settings.IsoPath || "";
   }
+  updateSetupStepperUI();
   if (elements.language) {
     const targetLang = settings.Language || "English";
     if ([...elements.language.options].some((o) => o.value === targetLang)) {
@@ -1225,9 +1232,82 @@ async function updateGameStatus() {
       if (status.hasExecutable && elements.chkCompileBinary) {
         elements.chkCompileBinary.checked = false;
       }
+
+      updateSetupStepperUI();
     }
   } catch (err) {
     console.warn("Failed to check game status:", err);
+  }
+}
+
+let isBuildInProgress = false;
+
+function updateSetupStepperUI() {
+  const hasIso = Boolean(elements.txtIsoPath?.value?.trim());
+  const isReady = Boolean(gameStatus?.isReady);
+  const checkSvg = `<svg class="w-3.5 h-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" d="M19.916 4.626a.75.75 0 0 1 .208 1.04l-9 13.5a.75.75 0 0 1-1.154.114l-6-6a.75.75 0 0 1 1.06-1.06l5.353 5.353 8.493-12.74a.75.75 0 0 1 1.04-.207Z" clip-rule="evenodd"/></svg>`;
+
+  if (elements.btnStartBuild) {
+    const canInstall = hasIso && !isBuildInProgress;
+    elements.btnStartBuild.disabled = !canInstall;
+    elements.btnStartBuild.className = canInstall
+      ? "w-full py-2.5 px-4 rounded-xl bg-[#6da712] hover:bg-[#7cb818] text-white text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all cursor-pointer"
+      : "w-full py-2.5 px-4 rounded-xl bg-darkControl text-slate-500 text-xs font-bold tracking-wider flex items-center justify-center gap-2 transition-all opacity-70 cursor-not-allowed";
+    elements.btnStartBuild.title = !hasIso
+      ? "Select an Xbox 360 .iso file in Step 1 first"
+      : isBuildInProgress
+        ? "Installation in progress..."
+        : "Extract and install game files from .iso";
+  }
+
+  if (elements.setupStatusTag) {
+    elements.setupStatusTag.textContent = isReady ? "Game Ready" : "Setup Required";
+    elements.setupStatusTag.className = isReady
+      ? "ui-tag ui-tag-sm font-semibold bg-[#6da712]/20 text-[#b5de63]"
+      : "ui-tag ui-tag-sm font-semibold bg-amber-950/60 text-amber-300";
+  }
+
+  if (elements.setupStep1Badge) {
+    if (hasIso || isReady) {
+      elements.setupStep1Badge.innerHTML = checkSvg;
+      elements.setupStep1Badge.className = "w-7 h-7 rounded-full bg-[#6da712] text-white flex items-center justify-center shrink-0 mt-0.5";
+    } else {
+      elements.setupStep1Badge.textContent = "1";
+      elements.setupStep1Badge.className = "w-7 h-7 rounded-full bg-accent text-darkBg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5";
+    }
+  }
+
+  if (elements.setupStep2Badge) {
+    if (isReady) {
+      elements.setupStep2Badge.innerHTML = checkSvg;
+      elements.setupStep2Badge.className = "w-7 h-7 rounded-full bg-[#6da712] text-white flex items-center justify-center shrink-0 mt-0.5";
+    } else if (hasIso) {
+      elements.setupStep2Badge.textContent = "2";
+      elements.setupStep2Badge.className = "w-7 h-7 rounded-full bg-accent text-darkBg text-xs font-bold flex items-center justify-center shrink-0 mt-0.5";
+    } else {
+      elements.setupStep2Badge.textContent = "2";
+      elements.setupStep2Badge.className = "w-7 h-7 rounded-full bg-darkControl text-slate-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5";
+    }
+  }
+
+  if (elements.setupStep3Badge) {
+    if (isReady) {
+      elements.setupStep3Badge.innerHTML = checkSvg;
+      elements.setupStep3Badge.className = "w-7 h-7 rounded-full bg-[#6da712] text-white flex items-center justify-center shrink-0 mt-0.5";
+    } else {
+      elements.setupStep3Badge.textContent = "3";
+      elements.setupStep3Badge.className = "w-7 h-7 rounded-full bg-darkControl text-slate-400 text-xs font-bold flex items-center justify-center shrink-0 mt-0.5";
+    }
+  }
+
+  if (elements.setupStep3Title) {
+    elements.setupStep3Title.textContent = isReady ? "Ready to play!" : "Ready to play";
+    elements.setupStep3Title.className = isReady ? "text-xs font-bold text-[#b5de63]" : "text-xs font-bold text-slate-300";
+  }
+  if (elements.setupStep3Desc) {
+    elements.setupStep3Desc.textContent = isReady
+      ? "Click LAUNCH GAME below to start playing."
+      : "Complete steps 1 and 2, then click LAUNCH GAME below.";
   }
 }
 
@@ -1328,6 +1408,7 @@ elements.btnBrowseIso.addEventListener("click", async () => {
       currentSettings.IsoPath = selected;
       const settings = readForm();
       await invoke("save_settings", { settings });
+      updateSetupStepperUI();
     }
   } catch (err) {
     await showErrorDialog("ISO Selection Error", String(err));
@@ -1363,8 +1444,8 @@ elements.btnStartBuild.addEventListener("click", async () => {
     }
   }
 
-  elements.btnStartBuild.disabled = true;
-  elements.btnStartBuild.classList.add("opacity-50");
+  isBuildInProgress = true;
+  updateSetupStepperUI();
   elements.btnBrowseIso.disabled = true;
   if (elements.btnLaunch) {
     elements.btnLaunch.disabled = true;
@@ -1393,8 +1474,8 @@ elements.btnStartBuild.addEventListener("click", async () => {
     });
   } catch (err) {
     appendConsoleLog(`ERROR starting build: ${err}`);
-    elements.btnStartBuild.disabled = false;
-    elements.btnStartBuild.classList.remove("opacity-50");
+    isBuildInProgress = false;
+    updateSetupStepperUI();
     elements.btnBrowseIso.disabled = false;
     if (elements.btnPrecompile) elements.btnPrecompile.disabled = false;
     elements.buildSpinner.classList.add("hidden");
@@ -1422,8 +1503,8 @@ listen("build-complete", async () => {
   elements.buildPercentText.textContent = "100%";
   elements.buildStageText.textContent = "Setup & Shader Precompilation Completed Successfully!";
   elements.buildSpinner.classList.add("hidden");
-  elements.btnStartBuild.disabled = false;
-  elements.btnStartBuild.classList.remove("opacity-50");
+  isBuildInProgress = false;
+  updateSetupStepperUI();
   elements.btnBrowseIso.disabled = false;
   if (elements.btnPrecompile) elements.btnPrecompile.disabled = false;
 
@@ -1437,8 +1518,8 @@ listen("build-error", async (event) => {
   elements.buildStageText.textContent = `Error: ${event.payload}`;
   elements.buildStageText.className = "text-xs font-semibold text-rose-400";
   elements.buildSpinner.classList.add("hidden");
-  elements.btnStartBuild.disabled = false;
-  elements.btnStartBuild.classList.remove("opacity-50");
+  isBuildInProgress = false;
+  updateSetupStepperUI();
   elements.btnBrowseIso.disabled = false;
   if (elements.btnPrecompile) elements.btnPrecompile.disabled = false;
 
@@ -3459,6 +3540,9 @@ async function init() {
   await loadAvailableLanguages(currentSettings.Language, currentSettings.AudioLanguage);
   applyDevModeUI(initialDev);
   await updateGameStatus();
+  if (!gameStatus?.isReady) {
+    switchTab("build");
+  }
   await loadSaveProfiles();
   await updateShaderCacheInfo();
   await updateMaximizeIcon();

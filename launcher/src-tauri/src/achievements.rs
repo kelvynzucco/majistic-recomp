@@ -61,55 +61,61 @@ pub fn language_name_to_xlanguage(name: &str) -> u32 {
 pub fn load_achievement_catalog(game_data_dir: &Path, language_name: &str) -> Option<AchievementCatalog> {
     let lang_id = language_name_to_xlanguage(language_name);
 
-    let unpacked_path = game_data_dir.join("unpacked").join("loaded-image.bin");
     let xex_path = game_data_dir.join("default.xex");
+    let unpacked_path = game_data_dir.join("unpacked").join("loaded-image.bin");
 
-    let (source_path, is_xex) = if unpacked_path.is_file() {
-        (unpacked_path, false)
-    } else if xex_path.is_file() {
-        (xex_path, true)
-    } else {
-        return None;
-    };
+    let mut candidates: Vec<(PathBuf, bool)> = Vec::new();
+    if xex_path.is_file() {
+        candidates.push((xex_path, true));
+    }
+    if unpacked_path.is_file() {
+        candidates.push((unpacked_path, false));
+    }
 
-    let mtime_secs = fs::metadata(&source_path)
-        .and_then(|m| m.modified())
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
+    for (source_path, is_xex) in candidates {
+        let mtime_secs = fs::metadata(&source_path)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
 
-    if let Ok(guard) = CATALOG_CACHE.lock() {
-        if let Some(ref cached) = *guard {
-            if cached.source_path == source_path
-                && cached.lang_id == lang_id
-                && cached.mtime_secs == mtime_secs
-            {
-                return Some(cached.catalog.clone());
+        if let Ok(guard) = CATALOG_CACHE.lock() {
+            if let Some(ref cached) = *guard {
+                if cached.source_path == source_path
+                    && cached.lang_id == lang_id
+                    && cached.mtime_secs == mtime_secs
+                {
+                    return Some(cached.catalog.clone());
+                }
             }
+        }
+
+        let Ok(bytes) = fs::read(&source_path) else {
+            continue;
+        };
+
+        let catalog = if is_xex {
+            decrypt_xex2_payload(&bytes)
+                .and_then(|dec| find_xdbf_offset(&dec).and_then(|off| parse_xdbf_catalog(&dec[off..], lang_id)))
+        } else {
+            find_xdbf_offset(&bytes).and_then(|off| parse_xdbf_catalog(&bytes[off..], lang_id))
+        };
+
+        if let Some(cat) = catalog {
+            if let Ok(mut guard) = CATALOG_CACHE.lock() {
+                *guard = Some(CachedCatalog {
+                    source_path,
+                    lang_id,
+                    mtime_secs,
+                    catalog: cat.clone(),
+                });
+            }
+            return Some(cat);
         }
     }
 
-    let bytes = fs::read(&source_path).ok()?;
-    let catalog = if is_xex {
-        let decrypted = decrypt_xex2_payload(&bytes)?;
-        let xdbf_off = find_xdbf_offset(&decrypted)?;
-        parse_xdbf_catalog(&decrypted[xdbf_off..], lang_id)?
-    } else {
-        let xdbf_off = find_xdbf_offset(&bytes)?;
-        parse_xdbf_catalog(&bytes[xdbf_off..], lang_id)?
-    };
-
-    if let Ok(mut guard) = CATALOG_CACHE.lock() {
-        *guard = Some(CachedCatalog {
-            source_path,
-            lang_id,
-            mtime_secs,
-            catalog: catalog.clone(),
-        });
-    }
-
-    Some(catalog)
+    None
 }
 
 pub fn parse_unlocked_toml(content: &str) -> HashMap<u32, u64> {
@@ -577,4 +583,19 @@ fn base64_encode(data: &[u8]) -> String {
         });
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_load_catalog_from_local_game_data() {
+        let game_data = Path::new("..").join("..").join("game-data");
+        if game_data.join("default.xex").is_file() {
+            let cat = load_achievement_catalog(&game_data, "English").expect("catalog should load");
+            assert_eq!(cat.items.len(), 41);
+            assert!(!cat.icons.is_empty());
+        }
+    }
 }

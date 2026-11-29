@@ -496,12 +496,12 @@
                   title="Xbox 360 Native — 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance"
                   class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
                 >
-                  Low
+                  Native
                 </button>
                 <button
                   type="button"
                   data-graphics-preset="medium"
-                  title="Balanced 1440p — 2x (1440p), 60 FPS, FXAA Default, 2x Shadows (2x2 PCF), Optical Bokeh, 2.0x Draw Distance"
+                  title="Balanced 720p — 1x (720p) + FSR 1.0, 60 FPS, FXAA Default, 1x Shadows (2x2 PCF), Lush Foliage (0.25), Native DoF, 1.0x Draw Distance"
                   class="graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer"
                 >
                   Medium
@@ -784,32 +784,6 @@
                     </p>
                   </div>
 
-                  <!-- Foliage Alpha Cutout (Anti-Holes) -->
-                  <div class="p-2.5 rounded-lg bg-darkControl/60 space-y-1.5">
-                    <div class="flex items-center justify-between gap-2">
-                      <label
-                        for="foliageAlphaMode"
-                        class="text-xs text-slate-300"
-                      >
-                        Foliage Alpha Cutout (Anti-Holes)
-                      </label>
-                      <select
-                        id="foliageAlphaMode"
-                        class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
-                      >
-                        <option value="solid" selected>Solid Cutout (0.50)</option>
-                        <option value="smooth">Smooth Fade (Anti-Hole)</option>
-                        <option value="lush">Lush Cutout (0.25)</option>
-                        <option value="original">Original 360 (Dithered)</option>
-                      </select>
-                    </div>
-                    <p class="text-[10px] text-slate-400 leading-tight">
-                      Eliminates 360 Bayer 4x4 foliage &amp; shadow holes. Smooth
-                      Fade keeps leaves solid while preserving smooth camera
-                      fade.
-                    </p>
-                  </div>
-
                   <!-- Upscaler Sharpening Controls -->
                   <div
                     id="upscalerSharpeningContainer"
@@ -875,6 +849,35 @@
                       </p>
                     </div>
                   </div>
+                </div>
+
+                <!-- Foliage Alpha Cutout (Anti-Holes) -->
+                <div
+                  data-dev-only
+                  class="p-2.5 rounded-lg bg-darkControl/60 space-y-1.5"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <label
+                      for="foliageAlphaMode"
+                      class="text-xs text-slate-300"
+                    >
+                      Foliage Alpha Cutout (Anti-Holes)
+                    </label>
+                    <select
+                      id="foliageAlphaMode"
+                      class="rounded-md bg-darkPanel border border-darkBorder text-xs text-slate-200 px-2 py-1 focus:outline-none focus:border-accent"
+                    >
+                      <option value="solid" selected>Solid Cutout (0.50)</option>
+                      <option value="smooth">Smooth Fade (Anti-Hole)</option>
+                      <option value="lush">Lush Cutout (0.25)</option>
+                      <option value="original">Original 360 (Dithered)</option>
+                    </select>
+                  </div>
+                  <p class="text-[10px] text-slate-400 leading-tight">
+                    Eliminates 360 Bayer 4x4 foliage &amp; shadow holes. Smooth
+                    Fade keeps leaves solid while preserving smooth camera
+                    fade.
+                  </p>
                 </div>
                 </div>
               </section>

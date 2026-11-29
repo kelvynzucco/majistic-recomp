@@ -323,6 +323,7 @@ struct GraphicsPresetSpec {
   const char* description;
   int32_t render_scale;
   int32_t fps_limit;
+  const char* upscaler;
   const char* post_effect;
   const char* foliage_alpha_mode;
   double draw_distance_scale;
@@ -340,27 +341,27 @@ struct GraphicsPresetSpec {
 constexpr GraphicsPresetSpec kGraphicsPresets[] = {
     {
         "low",
-        "Low",
+        "Native",
         "Xbox 360 Native - 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance.",
-        1, 30, "none", "original", 1.00, 0.40, "native", 0.80, 1.00, 1, "original", false, false, "auto",
+        1, 30, "bilinear", "none", "original", 1.00, 0.40, "native", 0.80, 1.00, 1, "original", false, false, "auto",
     },
     {
         "medium",
         "Medium",
-        "Balanced 1440p - 2x (1440p), 60 FPS, FXAA Default, 2x Shadows (2x2 PCF), Optical Bokeh, 2.0x Draw Distance.",
-        2, 60, "fxaa", "solid", 2.00, 0.40, "bokeh", 0.80, 0.80, 2, "bilinear", true, true, "auto",
+        "Balanced 720p - 1x (720p) + FSR 1.0, 60 FPS, FXAA Default, 1x Shadows (2x2 PCF), Lush Foliage (0.25), Native DoF, 1.0x Draw Distance.",
+        1, 60, "fsr", "fxaa", "lush", 1.00, 0.40, "native", 0.80, 1.00, 1, "bilinear", false, false, "auto",
     },
     {
         "high",
         "High",
         "High 1440p - 2x (1440p), 60 FPS, FXAA Quality, 2x Shadows (4x4 PCF), Optical Bokeh, 3.0x Draw Distance.",
-        2, 60, "fxaa_extreme", "solid", 3.00, 0.40, "bokeh", 0.80, 0.80, 2, "soft", true, true, "auto",
+        2, 60, "bilinear", "fxaa_extreme", "solid", 3.00, 0.40, "bokeh", 0.80, 0.80, 2, "soft", true, true, "auto",
     },
     {
         "ultra",
         "Ultra",
         "Maximum 4K - 3x (4K), 60 FPS, FXAA Quality, 4x Shadows (6x6 PCF), Optical Bokeh, Smooth Foliage, 3.0x Draw Distance.",
-        3, 60, "fxaa_extreme", "smooth", 3.00, 0.40, "bokeh", 0.80, 0.80, 4, "ultra", true, true, "auto",
+        3, 60, "bilinear", "fxaa_extreme", "smooth", 3.00, 0.40, "bokeh", 0.80, 0.80, 4, "ultra", true, true, "auto",
     },
 };
 
@@ -370,6 +371,8 @@ int DetectActiveGraphicsPreset() {
     cur_scale = std::clamp(rex::cvar::Query<int32_t>("resolution_scale"), 1, 3);
   }
   const int32_t cur_fps = GetEffectiveFpsLimit();
+  std::string cur_upscaler = rex::cvar::GetFlagByName("present_effect");
+  if (cur_upscaler.empty()) cur_upscaler = "bilinear";
   const std::string cur_post = rex::cvar::GetFlagByName("swap_post_effect");
   std::string cur_foliage = rex::cvar::GetFlagByName("majin_foliage_alpha_mode");
   if (cur_foliage.empty()) cur_foliage = "solid";
@@ -401,6 +404,7 @@ int DetectActiveGraphicsPreset() {
     const auto& p = kGraphicsPresets[i];
     if (cur_scale == p.render_scale &&
         cur_fps == p.fps_limit &&
+        cur_upscaler == p.upscaler &&
         cur_post == p.post_effect &&
         cur_foliage == p.foliage_alpha_mode &&
         approx_eq(cur_draw_dist, p.draw_distance_scale) &&
@@ -429,6 +433,9 @@ void ApplyGraphicsPreset(const GraphicsPresetSpec& p, bool is_vulkan,
   }
 
   ApplyLiveFpsLimit(p.fps_limit);
+  if (!rex::cvar::GetFlagByName("present_effect").empty()) {
+    rex::cvar::SetFlagByName("present_effect", p.upscaler);
+  }
   rex::cvar::SetFlagByName("swap_post_effect", p.post_effect);
   rex::cvar::SetFlagByName("majin_foliage_alpha_mode", p.foliage_alpha_mode);
 

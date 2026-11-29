@@ -1861,12 +1861,13 @@ if (elements.fogIntensity) {
 
 const GRAPHICS_PRESETS = {
   low: {
-    label: "Low",
+    label: "Native",
     description:
       "Xbox 360 Native — 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance.",
     values: {
       RenderScale: 1,
       FrameRateMode: "30",
+      Upscaler: "bilinear",
       PostEffect: "none",
       FoliageAlphaMode: "original",
       DrawDistanceScale: 1.0,
@@ -1886,23 +1887,24 @@ const GRAPHICS_PRESETS = {
   medium: {
     label: "Medium",
     description:
-      "Balanced 1440p — 2x (1440p), 60 FPS, FXAA Default, 2x Shadows (2x2 PCF), Optical Bokeh, 2.0x Draw Distance.",
+      "Balanced 720p — 1x (720p) + FSR 1.0, 60 FPS, FXAA Default, 1x Shadows (2x2 PCF), Lush Foliage (0.25), Native DoF, 1.0x Draw Distance.",
     values: {
-      RenderScale: 2,
+      RenderScale: 1,
       FrameRateMode: "60",
+      Upscaler: "fsr",
       PostEffect: "fxaa",
-      FoliageAlphaMode: "solid",
-      DrawDistanceScale: 2.0,
+      FoliageAlphaMode: "lush",
+      DrawDistanceScale: 1.0,
       DepthOfField: true,
       DepthOfFieldIntensity: 0.4,
-      DepthOfFieldMode: "bokeh",
+      DepthOfFieldMode: "native",
       Bloom: true,
       BloomIntensity: 0.8,
-      FogIntensity: 0.8,
-      ShadowScale: 2,
+      FogIntensity: 1.0,
+      ShadowScale: 1,
       ShadowPcfMode: "bilinear",
-      ShadowReceiverBias: true,
-      ShadowTexelSnap: true,
+      ShadowReceiverBias: false,
+      ShadowTexelSnap: false,
       ShadowSssmMode: "auto",
     },
   },
@@ -1913,6 +1915,7 @@ const GRAPHICS_PRESETS = {
     values: {
       RenderScale: 2,
       FrameRateMode: "60",
+      Upscaler: "bilinear",
       PostEffect: "fxaa_extreme",
       FoliageAlphaMode: "solid",
       DrawDistanceScale: 3.0,
@@ -1936,6 +1939,7 @@ const GRAPHICS_PRESETS = {
     values: {
       RenderScale: 3,
       FrameRateMode: "60",
+      Upscaler: "bilinear",
       PostEffect: "fxaa_extreme",
       FoliageAlphaMode: "smooth",
       DrawDistanceScale: 3.0,
@@ -1962,6 +1966,7 @@ function detectActiveGraphicsPreset(settings) {
     if (
       safeInt(settings.RenderScale, 1) === v.RenderScale &&
       String(settings.FrameRateMode || "30") === v.FrameRateMode &&
+      String(settings.Upscaler || "bilinear").toLowerCase() === v.Upscaler &&
       String(settings.PostEffect || "dedither_fxaa") === v.PostEffect &&
       String(settings.FoliageAlphaMode || "solid").toLowerCase() === v.FoliageAlphaMode &&
       near(settings.DrawDistanceScale, v.DrawDistanceScale) &&

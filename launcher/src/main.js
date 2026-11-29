@@ -328,6 +328,9 @@ const elements = {
   btnCleanUpdateGoToSetup: document.getElementById("btnCleanUpdateGoToSetup"),
 
   // Settings form elements
+  presetCustomBadge: document.getElementById("presetCustomBadge"),
+  presetDescription: document.getElementById("presetDescription"),
+  graphicsPresetGroup: document.getElementById("graphicsPresetGroup"),
   windowSize: document.getElementById("windowSize"),
   fullscreen: document.getElementById("fullscreen"),
   renderScale: document.getElementById("renderScale"),
@@ -1101,6 +1104,7 @@ function populateForm(settings) {
 
   updateAllSliderFills();
   updateShadowDefaultButtons();
+  updateGraphicsPresetUI(settings);
 }
 
 function readForm() {
@@ -1855,6 +1859,179 @@ if (elements.fogIntensity) {
   });
 }
 
+const GRAPHICS_PRESETS = {
+  low: {
+    label: "Low",
+    description:
+      "Xbox 360 Native — 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance.",
+    values: {
+      RenderScale: 1,
+      FrameRateMode: "30",
+      PostEffect: "none",
+      FoliageAlphaMode: "original",
+      DrawDistanceScale: 1.0,
+      DepthOfField: true,
+      DepthOfFieldIntensity: 0.4,
+      DepthOfFieldMode: "native",
+      Bloom: true,
+      BloomIntensity: 0.8,
+      FogIntensity: 1.0,
+      ShadowScale: 1,
+      ShadowPcfMode: "original",
+      ShadowReceiverBias: false,
+      ShadowTexelSnap: false,
+      ShadowSssmMode: "auto",
+    },
+  },
+  medium: {
+    label: "Medium",
+    description:
+      "Balanced 1440p — 2x (1440p), 60 FPS, FXAA Default, 2x Shadows (2x2 PCF), Optical Bokeh, 2.0x Draw Distance.",
+    values: {
+      RenderScale: 2,
+      FrameRateMode: "60",
+      PostEffect: "fxaa",
+      FoliageAlphaMode: "solid",
+      DrawDistanceScale: 2.0,
+      DepthOfField: true,
+      DepthOfFieldIntensity: 0.4,
+      DepthOfFieldMode: "bokeh",
+      Bloom: true,
+      BloomIntensity: 0.8,
+      FogIntensity: 0.8,
+      ShadowScale: 2,
+      ShadowPcfMode: "bilinear",
+      ShadowReceiverBias: true,
+      ShadowTexelSnap: true,
+      ShadowSssmMode: "auto",
+    },
+  },
+  high: {
+    label: "High",
+    description:
+      "High 1440p — 2x (1440p), 60 FPS, FXAA Quality, 2x Shadows (4x4 PCF), Optical Bokeh, 3.0x Draw Distance.",
+    values: {
+      RenderScale: 2,
+      FrameRateMode: "60",
+      PostEffect: "fxaa_extreme",
+      FoliageAlphaMode: "solid",
+      DrawDistanceScale: 3.0,
+      DepthOfField: true,
+      DepthOfFieldIntensity: 0.4,
+      DepthOfFieldMode: "bokeh",
+      Bloom: true,
+      BloomIntensity: 0.8,
+      FogIntensity: 0.8,
+      ShadowScale: 2,
+      ShadowPcfMode: "soft",
+      ShadowReceiverBias: true,
+      ShadowTexelSnap: true,
+      ShadowSssmMode: "auto",
+    },
+  },
+  ultra: {
+    label: "Ultra",
+    description:
+      "Maximum 4K — 3x (4K), 60 FPS, FXAA Quality, 4x Shadows (6x6 PCF), Optical Bokeh, Smooth Foliage, 3.0x Draw Distance.",
+    values: {
+      RenderScale: 3,
+      FrameRateMode: "60",
+      PostEffect: "fxaa_extreme",
+      FoliageAlphaMode: "smooth",
+      DrawDistanceScale: 3.0,
+      DepthOfField: true,
+      DepthOfFieldIntensity: 0.4,
+      DepthOfFieldMode: "bokeh",
+      Bloom: true,
+      BloomIntensity: 0.8,
+      FogIntensity: 0.8,
+      ShadowScale: 4,
+      ShadowPcfMode: "ultra",
+      ShadowReceiverBias: true,
+      ShadowTexelSnap: true,
+      ShadowSssmMode: "auto",
+    },
+  },
+};
+
+function detectActiveGraphicsPreset(settings) {
+  if (!settings) return null;
+  const near = (a, b) => Math.abs(safeFloat(a, 0) - b) < 0.015;
+  for (const [key, preset] of Object.entries(GRAPHICS_PRESETS)) {
+    const v = preset.values;
+    if (
+      safeInt(settings.RenderScale, 1) === v.RenderScale &&
+      String(settings.FrameRateMode || "30") === v.FrameRateMode &&
+      String(settings.PostEffect || "dedither_fxaa") === v.PostEffect &&
+      String(settings.FoliageAlphaMode || "solid").toLowerCase() === v.FoliageAlphaMode &&
+      near(settings.DrawDistanceScale, v.DrawDistanceScale) &&
+      near(settings.DepthOfFieldIntensity, v.DepthOfFieldIntensity) &&
+      (settings.DepthOfFieldMode === "native" ? "native" : "bokeh") === v.DepthOfFieldMode &&
+      near(settings.BloomIntensity, v.BloomIntensity) &&
+      near(settings.FogIntensity, v.FogIntensity) &&
+      safeInt(settings.ShadowScale, 2) === v.ShadowScale &&
+      String(settings.ShadowPcfMode || "soft").toLowerCase() === v.ShadowPcfMode &&
+      Boolean(settings.ShadowReceiverBias ?? true) === v.ShadowReceiverBias &&
+      Boolean(settings.ShadowTexelSnap ?? true) === v.ShadowTexelSnap &&
+      String(settings.ShadowSssmMode || "auto").toLowerCase() === v.ShadowSssmMode
+    ) {
+      return key;
+    }
+  }
+  return null;
+}
+
+function updateGraphicsPresetUI(settingsOverride = null) {
+  const settings = settingsOverride || readForm();
+  const activeKey = detectActiveGraphicsPreset(settings);
+
+  document.querySelectorAll("[data-graphics-preset]").forEach((btn) => {
+    const key = btn.getAttribute("data-graphics-preset");
+    const isActive = key === activeKey;
+    btn.className = isActive
+      ? "graphics-preset-btn px-3 py-1 rounded-md text-xs font-bold bg-[#6da712]/25 text-[#b5de63] border border-[#6da712]/50 shadow-sm transition-all cursor-pointer"
+      : "graphics-preset-btn px-3 py-1 rounded-md text-xs font-semibold text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent transition-all cursor-pointer";
+    btn.setAttribute("aria-pressed", isActive ? "true" : "false");
+  });
+
+  if (elements.presetCustomBadge) {
+    elements.presetCustomBadge.classList.toggle("hidden", activeKey !== null);
+  }
+  if (elements.presetDescription) {
+    elements.presetDescription.textContent = activeKey
+      ? GRAPHICS_PRESETS[activeKey].description
+      : "Custom configuration — one or more quality settings differ from the built-in presets.";
+  }
+}
+
+async function applyGraphicsPreset(presetKey) {
+  const preset = GRAPHICS_PRESETS[presetKey];
+  if (!preset) return;
+
+  const merged = {
+    ...readForm(),
+    ...preset.values,
+  };
+  currentSettings = merged;
+  populateForm(merged);
+  document.querySelectorAll("select").forEach(refreshCustomSelect);
+  updateGraphicsPresetUI(merged);
+
+  try {
+    await invoke("save_settings", { settings: merged });
+  } catch (err) {
+    console.warn("Failed to save graphics preset:", err);
+  }
+}
+
+document.querySelectorAll("[data-graphics-preset]").forEach((btn) => {
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    const key = btn.getAttribute("data-graphics-preset");
+    applyGraphicsPreset(key);
+  });
+});
+
 const SHADOW_CONTROL_DEFAULTS = {
   shadowScale: { type: "select", value: "2" },
   shadowPcfMode: { type: "select", value: "soft" },
@@ -1909,6 +2086,7 @@ async function resetShadowControlToDefault(key) {
   updateShadowDefaultButtons();
   const settings = readForm();
   currentSettings = settings;
+  updateGraphicsPresetUI(settings);
   try {
     await invoke("save_settings", { settings });
   } catch {
@@ -1974,6 +2152,7 @@ async function applyShadowBiasPreset(slope, constant, clamp) {
   updateShadowDefaultButtons();
   const settings = readForm();
   currentSettings = settings;
+  updateGraphicsPresetUI(settings);
   try {
     await invoke("save_settings", { settings });
   } catch {
@@ -2003,6 +2182,9 @@ if (elements.btnZeroShadowBias) {
 document.addEventListener("input", (e) => {
   if (e.target && e.target.type === "range") {
     updateSliderFill(e.target);
+    if (e.target.closest("#tabGraphics")) {
+      updateGraphicsPresetUI();
+    }
   }
 });
 
@@ -2070,6 +2252,9 @@ document.addEventListener("change", async (e) => {
     }
     const settings = readForm();
     currentSettings = settings;
+    if (e.target.closest("#tabGraphics") || e.target.closest("#tabShadow")) {
+      updateGraphicsPresetUI(settings);
+    }
     try {
       await invoke("save_settings", { settings });
     } catch {

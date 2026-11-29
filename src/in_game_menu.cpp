@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -314,6 +315,151 @@ int32_t GetEffectiveFpsLimit() {
 void ApplyLiveFpsLimit(int32_t fps_limit) {
   rex::cvar::SetFlagByName("majin_fps_limit", std::to_string(fps_limit));
   rex::cvar::SetFlagByName("majin_60fps", (fps_limit == 0 || fps_limit > 30) ? "true" : "false");
+}
+
+struct GraphicsPresetSpec {
+  const char* id;
+  const char* label;
+  const char* description;
+  int32_t render_scale;
+  int32_t fps_limit;
+  const char* post_effect;
+  const char* foliage_alpha_mode;
+  double draw_distance_scale;
+  double dof_intensity;
+  const char* dof_mode;
+  double bloom_intensity;
+  double fog_intensity;
+  int32_t shadow_scale;
+  const char* shadow_pcf_mode;
+  bool shadow_receiver_bias;
+  bool shadow_texel_snap;
+  const char* shadow_sssm_mode;
+};
+
+constexpr GraphicsPresetSpec kGraphicsPresets[] = {
+    {
+        "low",
+        "Low",
+        "Xbox 360 Native - 1x (720p), 30 FPS, AA Off, 1x Shadows (1-Tap), Native DoF, 1.0x Draw Distance.",
+        1, 30, "none", "original", 1.00, 0.40, "native", 0.80, 1.00, 1, "original", false, false, "auto",
+    },
+    {
+        "medium",
+        "Medium",
+        "Balanced 1440p - 2x (1440p), 60 FPS, FXAA Default, 2x Shadows (2x2 PCF), Optical Bokeh, 2.0x Draw Distance.",
+        2, 60, "fxaa", "solid", 2.00, 0.40, "bokeh", 0.80, 0.80, 2, "bilinear", true, true, "auto",
+    },
+    {
+        "high",
+        "High",
+        "High 1440p - 2x (1440p), 60 FPS, FXAA Quality, 2x Shadows (4x4 PCF), Optical Bokeh, 3.0x Draw Distance.",
+        2, 60, "fxaa_extreme", "solid", 3.00, 0.40, "bokeh", 0.80, 0.80, 2, "soft", true, true, "auto",
+    },
+    {
+        "ultra",
+        "Ultra",
+        "Maximum 4K - 3x (4K), 60 FPS, FXAA Quality, 4x Shadows (6x6 PCF), Optical Bokeh, Smooth Foliage, 3.0x Draw Distance.",
+        3, 60, "fxaa_extreme", "smooth", 3.00, 0.40, "bokeh", 0.80, 0.80, 4, "ultra", true, true, "auto",
+    },
+};
+
+int DetectActiveGraphicsPreset() {
+  int32_t cur_scale = 1;
+  if (!rex::cvar::GetFlagByName("resolution_scale").empty()) {
+    cur_scale = std::clamp(rex::cvar::Query<int32_t>("resolution_scale"), 1, 3);
+  }
+  const int32_t cur_fps = GetEffectiveFpsLimit();
+  const std::string cur_post = rex::cvar::GetFlagByName("swap_post_effect");
+  std::string cur_foliage = rex::cvar::GetFlagByName("majin_foliage_alpha_mode");
+  if (cur_foliage.empty()) cur_foliage = "solid";
+  const double cur_draw_dist = rex::cvar::Query<double>("majin_draw_distance_scale");
+  const double cur_dof = rex::cvar::Query<double>("majin_dof");
+  std::string cur_dof_mode = "bokeh";
+  if (!rex::cvar::GetFlagByName("majin_dof_mode").empty()) {
+    cur_dof_mode = rex::cvar::Query<std::string>("majin_dof_mode");
+  }
+  const double cur_bloom = rex::cvar::Query<double>("majin_bloom");
+  const double cur_fog = rex::cvar::Query<double>("majin_fog");
+  const int32_t raw_shadow = rex::cvar::Query<int32_t>("majin_shadow_scale");
+  const int32_t cur_shadow = raw_shadow <= 1 ? 1 : (raw_shadow >= 4 ? 4 : 2);
+  std::string cur_pcf = rex::cvar::GetFlagByName("majin_shadow_pcf_mode");
+  if (cur_pcf.empty()) cur_pcf = "soft";
+  bool cur_rpb = true;
+  if (!rex::cvar::GetFlagByName("majin_shadow_receiver_bias").empty()) {
+    cur_rpb = rex::cvar::Query<bool>("majin_shadow_receiver_bias");
+  }
+  bool cur_snap = true;
+  if (!rex::cvar::GetFlagByName("majin_shadow_texel_snap").empty()) {
+    cur_snap = rex::cvar::Query<bool>("majin_shadow_texel_snap");
+  }
+  std::string cur_sssm = rex::cvar::GetFlagByName("majin_shadow_sssm_mode");
+  if (cur_sssm.empty()) cur_sssm = "auto";
+
+  auto approx_eq = [](double a, double b) { return std::fabs(a - b) < 0.015; };
+  for (int i = 0; i < static_cast<int>(IM_ARRAYSIZE(kGraphicsPresets)); ++i) {
+    const auto& p = kGraphicsPresets[i];
+    if (cur_scale == p.render_scale &&
+        cur_fps == p.fps_limit &&
+        cur_post == p.post_effect &&
+        cur_foliage == p.foliage_alpha_mode &&
+        approx_eq(cur_draw_dist, p.draw_distance_scale) &&
+        approx_eq(cur_dof, p.dof_intensity) &&
+        cur_dof_mode == p.dof_mode &&
+        approx_eq(cur_bloom, p.bloom_intensity) &&
+        approx_eq(cur_fog, p.fog_intensity) &&
+        cur_shadow == p.shadow_scale &&
+        cur_pcf == p.shadow_pcf_mode &&
+        cur_rpb == p.shadow_receiver_bias &&
+        cur_snap == p.shadow_texel_snap &&
+        cur_sssm == p.shadow_sssm_mode) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+void ApplyGraphicsPreset(const GraphicsPresetSpec& p, bool is_vulkan,
+                         const std::function<void()>& on_clear_caches) {
+  if (is_vulkan && !rex::cvar::GetFlagByName("resolution_scale").empty()) {
+    const int32_t cur_scale = std::clamp(rex::cvar::Query<int32_t>("resolution_scale"), 1, 3);
+    if (cur_scale != p.render_scale) {
+      rex::cvar::SetFlagByName("resolution_scale", std::to_string(p.render_scale));
+    }
+  }
+
+  ApplyLiveFpsLimit(p.fps_limit);
+  rex::cvar::SetFlagByName("swap_post_effect", p.post_effect);
+  rex::cvar::SetFlagByName("majin_foliage_alpha_mode", p.foliage_alpha_mode);
+
+  char num_buf[32];
+  snprintf(num_buf, sizeof(num_buf), "%.2f", p.draw_distance_scale);
+  rex::cvar::SetFlagByName("majin_draw_distance_scale", num_buf);
+  snprintf(num_buf, sizeof(num_buf), "%.2f", p.dof_intensity);
+  rex::cvar::SetFlagByName("majin_dof", num_buf);
+  if (!rex::cvar::GetFlagByName("majin_dof_mode").empty()) {
+    rex::cvar::SetFlagByName("majin_dof_mode", p.dof_mode);
+  }
+  snprintf(num_buf, sizeof(num_buf), "%.2f", p.bloom_intensity);
+  rex::cvar::SetFlagByName("majin_bloom", num_buf);
+  snprintf(num_buf, sizeof(num_buf), "%.2f", p.fog_intensity);
+  rex::cvar::SetFlagByName("majin_fog", num_buf);
+
+  const int32_t raw_shadow = rex::cvar::Query<int32_t>("majin_shadow_scale");
+  const int32_t prev_shadow = raw_shadow <= 1 ? 1 : (raw_shadow >= 4 ? 4 : 2);
+  rex::cvar::SetFlagByName("majin_shadow_scale", std::to_string(p.shadow_scale));
+  if (is_vulkan) {
+    rex::cvar::SetFlagByName("majin_shadow_pcf_mode", p.shadow_pcf_mode);
+    rex::cvar::SetFlagByName("majin_shadow_receiver_bias", p.shadow_receiver_bias ? "true" : "false");
+  }
+  rex::cvar::SetFlagByName("majin_shadow_texel_snap", p.shadow_texel_snap ? "true" : "false");
+  rex::cvar::SetFlagByName("majin_shadow_sssm_mode", p.shadow_sssm_mode);
+
+  if (prev_shadow != p.shadow_scale && on_clear_caches) {
+    on_clear_caches();
+  }
+
+  REXLOG_INFO("[InGameMenu] Applied graphics quality preset: {}", p.label);
 }
 
 void ApplyMajinInputMode(bool keyboard_mouse) {
@@ -1137,6 +1283,63 @@ void InGameMenuDialog::DrawGraphicsTab() {
   const bool dev_mode = rex::cvar::Query<bool>("majin_dev_mode");
   const bool is_vulkan = (rex::cvar::GetFlagByName("gpu_backend") == "vulkan");
 
+  // Card 0: Quality Preset (Low / Medium / High / Ultra + Custom indicator)
+  if (BeginCard("CardGraphicsPreset", "QUALITY PRESET", ICON_SOLAR_SLIDERS)) {
+    const auto& fonts = GetUiFonts();
+    const int active_preset = DetectActiveGraphicsPreset();
+
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 7.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(14.0f, 6.0f));
+    PushFontSafe(fonts.semibold);
+
+    for (int i = 0; i < static_cast<int>(IM_ARRAYSIZE(kGraphicsPresets)); ++i) {
+      if (i > 0) ImGui::SameLine(0.0f, 8.0f);
+      const auto& preset = kGraphicsPresets[i];
+      const bool is_active = (i == active_preset);
+
+      if (is_active) {
+        ImGui::PushStyleColor(ImGuiCol_Button, kColMajinTintBg);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.427f, 0.655f, 0.071f, 0.30f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.427f, 0.655f, 0.071f, 0.38f));
+        ImGui::PushStyleColor(ImGuiCol_Border, kColMajinTintBdr);
+        ImGui::PushStyleColor(ImGuiCol_Text, kColMajinLight);
+      } else {
+        ImGui::PushStyleColor(ImGuiCol_Button, kColDarkControl);
+        ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.180f, 0.205f, 0.270f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.220f, 0.250f, 0.330f, 1.00f));
+        ImGui::PushStyleColor(ImGuiCol_Border, kColDarkBorder);
+        ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+      }
+
+      ImGui::PushID(preset.id);
+      if (ImGui::Button(preset.label, ImVec2(88.0f, 0.0f))) {
+        ApplyGraphicsPreset(preset, is_vulkan, on_clear_caches_);
+      }
+      ImGui::PopID();
+
+      if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("%s", preset.description);
+      }
+      ImGui::PopStyleColor(5);
+    }
+
+    PopFontSafe(fonts.semibold);
+    ImGui::PopStyleVar(3);
+
+    if (active_preset < 0) {
+      ImGui::SameLine(0.0f, 12.0f);
+      ImGui::SetCursorPosY(ImGui::GetCursorPosY() + 3.0f);
+      DrawPillBadge("Custom", kColAmberBg, kColAmberBdr, kColAmberText);
+    }
+
+    ImGui::Spacing();
+    DrawHintText(active_preset >= 0
+                     ? kGraphicsPresets[active_preset].description
+                     : "Custom configuration - one or more quality settings differ from the built-in presets.");
+  }
+  EndCard();
+
   // Card 1: Display & Output (Render Scale, Frame Rate Limit, VSync, Dither, Window FPS)
   if (BeginCard("CardGraphicsDisplay", "DISPLAY & OUTPUT", ICON_SOLAR_MONITOR)) {
     // Render Scale (Vulkan live hot-reload; D3D12 deprecated / restart required)
@@ -1296,7 +1499,7 @@ void InGameMenuDialog::DrawGraphicsTab() {
         "FXAA 3.11 Default",
         "FXAA 3.11 Quality",
         "De-Dither",
-        "De-Dither + FXAA Fast (Recommended)",
+        "De-Dither + FXAA Fast",
         "De-Dither + FXAA High",
         "De-Dither Debug Heatmap",
     };
@@ -1313,7 +1516,7 @@ void InGameMenuDialog::DrawGraphicsTab() {
         "Off (Native)",
         "FXAA 3.11 Default",
         "FXAA 3.11 Quality",
-        "De-Dither + FXAA Fast (Recommended)",
+        "De-Dither + FXAA Fast",
         "De-Dither + FXAA High",
     };
     const char* post_effect_values_std[] = {
@@ -1432,7 +1635,7 @@ void InGameMenuDialog::DrawGraphicsTab() {
       ImGui::Spacing();
       std::string cur_dof_mode = rex::cvar::Query<std::string>("majin_dof_mode");
       int dof_mode_idx = (cur_dof_mode == "native") ? 1 : 0;
-      const char* dof_mode_labels[] = {"Optical Bokeh (Recommended)", "Native (Original 360)"};
+      const char* dof_mode_labels[] = {"Optical Bokeh", "Native (Original 360)"};
       DrawControlLabel("Depth of Field Style");
       ImGui::SetNextItemWidth(ControlWidth(360.0f));
       if (ImGui::Combo("##DofMode", &dof_mode_idx, dof_mode_labels, IM_ARRAYSIZE(dof_mode_labels))) {
@@ -1533,7 +1736,7 @@ void InGameMenuDialog::DrawShadowTab() {
       std::string cur_pcf = rex::cvar::GetFlagByName("majin_shadow_pcf_mode");
       if (cur_pcf.empty()) cur_pcf = "soft";
       static const char* kPcfLabels[] = {
-          "4x4 Cubic PCF (Recommended - Smooth, Zero Striping)",
+          "4x4 Cubic PCF (Smooth, Zero Striping)",
           "2x2 Bilinear PCF (Sharp, Smooth Sun Motion)",
           "6x6 Tent PCF (Ultra Soft Penumbra)",
           "Original 360 (1-Tap Binary)",

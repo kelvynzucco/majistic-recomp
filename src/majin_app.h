@@ -476,7 +476,8 @@ class MajinApp : public rex::ReXApp {
           if (runtime() && runtime()->graphics_system()) {
             runtime()->graphics_system()->ClearCaches();
           }
-        });
+        },
+        immediate_drawer());
   }
 
   void CloseInGameMenu() {

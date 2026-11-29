@@ -4,11 +4,13 @@
 
 #include "in_game_menu.h"
 
+#include "input_prompts_atlas.h"
 #include "ui_fonts.h"
 
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/input/mnk/mnk_input_driver.h>
+#include <rex/ui/image_decode.h>
 
 #include <imgui.h>
 
@@ -17,6 +19,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -192,7 +195,8 @@ void DrawTabPageHeader(const char* icon, const char* title, const char* subtitle
   ImGui::Dummy(ImVec2(0.0f, 6.0f));
 }
 
-bool BeginCard(const char* id, const char* title, const char* icon = nullptr) {
+bool BeginCard(const char* id, const char* title, const char* icon = nullptr,
+               const char* right_caption = nullptr) {
   ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkCard);
   ImGui::PushStyleColor(ImGuiCol_Border, kColDarkBorder);
   ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.0f);
@@ -203,7 +207,10 @@ bool BeginCard(const char* id, const char* title, const char* icon = nullptr) {
   const bool open = ImGui::BeginChild(id, ImVec2(0.0f, 0.0f), flags, ImGuiWindowFlags_NoScrollbar);
   if (open && title && title[0] != '\0') {
     const auto& fonts = GetUiFonts();
+    const float header_start_y = ImGui::GetCursorPosY();
+    const float header_right_x = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
     PushFontSafe(fonts.semibold);
+    const float title_line_h = ImGui::GetTextLineHeight();
     ImGui::PushStyleColor(ImGuiCol_Text, kColSkyAccent);
     if (icon && icon[0] != '\0') {
       ImGui::Text("%s  %s", icon, title);
@@ -212,6 +219,21 @@ bool BeginCard(const char* id, const char* title, const char* icon = nullptr) {
     }
     ImGui::PopStyleColor();
     PopFontSafe(fonts.semibold);
+
+    if (right_caption && right_caption[0] != '\0') {
+      PushFontSafe(fonts.caption);
+      const ImVec2 cap_sz = ImGui::CalcTextSize(right_caption);
+      ImGui::SameLine();
+      const float target_x = header_right_x - cap_sz.x;
+      if (target_x > ImGui::GetCursorPosX() + 8.0f) {
+        ImGui::SetCursorPosX(target_x);
+      }
+      ImGui::SetCursorPosY(header_start_y + (title_line_h - cap_sz.y) * 0.5f);
+      ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+      ImGui::TextUnformatted(right_caption);
+      ImGui::PopStyleColor();
+      PopFontSafe(fonts.caption);
+    }
 
     ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.196f, 0.220f, 0.290f, 0.65f));
     ImGui::Separator();
@@ -462,19 +484,48 @@ bool DrawCloseButton(const char* id, float size, bool* out_hovered) {
 InGameMenuDialog::InGameMenuDialog(rex::ui::ImGuiDrawer* imgui_drawer,
                                    std::function<void()> on_resume,
                                    std::function<void()> on_quit,
-                                   std::function<void()> on_clear_caches)
+                                   std::function<void()> on_clear_caches,
+                                   rex::ui::ImmediateDrawer* immediate_drawer)
     : rex::ui::ImGuiDialog(imgui_drawer),
       on_resume_(std::move(on_resume)),
       on_quit_(std::move(on_quit)),
       on_clear_caches_(std::move(on_clear_caches)),
+      immediate_drawer_(immediate_drawer),
       apply_windowed_rect_(!g_overlay_state.is_fullscreen) {
   rex::input::mnk::SetMouseLookActive(false);
   REXLOG_INFO("[InGameMenu] Opened in-game settings overlay.");
 }
 
 InGameMenuDialog::~InGameMenuDialog() {
+  prompts_atlas_texture_.reset();
   rex::input::mnk::SetMouseLookActive(true);
   REXLOG_INFO("[InGameMenu] Closed in-game settings overlay.");
+}
+
+ImTextureID InGameMenuDialog::EnsurePromptsAtlasTexture() {
+  if (prompts_atlas_texture_) {
+    return reinterpret_cast<ImTextureID>(prompts_atlas_texture_.get());
+  }
+  if (prompts_atlas_load_attempted_ || !immediate_drawer_) {
+    return ImTextureID{};
+  }
+  prompts_atlas_load_attempted_ = true;
+  int width = 0;
+  int height = 0;
+  std::vector<uint8_t> rgba = rex::ui::DecodeImageRGBA(
+      GetInputPromptsAtlasPngData(), GetInputPromptsAtlasPngSize(), width, height);
+  if (rgba.empty() || width <= 0 || height <= 0) {
+    REXLOG_WARN("[InGameMenu] Failed to decode embedded Kenney input prompts atlas.");
+    return ImTextureID{};
+  }
+  prompts_atlas_texture_ = immediate_drawer_->CreateTexture(
+      static_cast<uint32_t>(width), static_cast<uint32_t>(height),
+      rex::ui::ImmediateTextureFilter::kLinear, false, rgba.data());
+  if (!prompts_atlas_texture_) {
+    REXLOG_WARN("[InGameMenu] Failed to create GPU texture for Kenney input prompts atlas.");
+    return ImTextureID{};
+  }
+  return reinterpret_cast<ImTextureID>(prompts_atlas_texture_.get());
 }
 
 bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
@@ -1770,47 +1821,339 @@ void InGameMenuDialog::DrawAtmosphereTab() {
   EndCard();
 }
 
-void InGameMenuDialog::DrawControlsTab() {
-  DrawTabPageHeader(ICON_SOLAR_GAMEPAD, "Controls",
-                    "Switch between Gamepad and Keyboard & Mouse input and tune camera sensitivity.");
+void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
+  const ImTextureID atlas_tex = EnsurePromptsAtlasTexture();
+  const auto& fonts = GetUiFonts();
 
-  if (BeginCard("CardControlsInput", "INPUT", ICON_SOLAR_GAMEPAD)) {
-    const bool mnk_enabled = rex::cvar::Query<bool>("mnk_mode");
-    int input_mode_idx = mnk_enabled ? 1 : 0;
-    const char* input_mode_items[] = {"Controller (Gamepad)", "Keyboard & Mouse"};
+  auto draw_icon_at = [&](ImDrawList* dl, InputPromptIcon icon, const ImVec2& pos, float sz) {
+    if (!atlas_tex) return;
+    const InputPromptUv uv = GetInputPromptUv(icon);
+    dl->AddImage(atlas_tex, pos, ImVec2(pos.x + sz, pos.y + sz), uv.uv0, uv.uv1);
+  };
 
-    DrawControlLabel("Input Mode");
-    if (mnk_enabled) {
-      DrawExperimentalBadge();
+  auto draw_prompt_row_right = [&](const char* label, InputPromptIcon icon, float icon_sz = 29.0f) {
+    const float avail_w = ImGui::GetContentRegionAvail().x;
+    const float row_h = std::max(icon_sz, ImGui::GetTextLineHeight()) + 4.0f;
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(avail_w, row_h));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    const float icon_x = pos.x + avail_w - icon_sz;
+    const float icon_y = pos.y + (row_h - icon_sz) * 0.5f;
+    draw_icon_at(dl, icon, ImVec2(icon_x, icon_y), icon_sz);
+
+    const ImVec2 text_sz = ImGui::CalcTextSize(label);
+    const float text_x = std::max(pos.x, icon_x - 7.0f - text_sz.x);
+    const float text_y = pos.y + (row_h - text_sz.y) * 0.5f;
+    dl->AddText(ImVec2(text_x, text_y), ImGui::GetColorU32(kColTextPrimary), label);
+  };
+
+  auto draw_prompt_row_left = [&](InputPromptIcon icon, const char* label, float icon_sz = 29.0f) {
+    const float avail_w = ImGui::GetContentRegionAvail().x;
+    const float row_h = std::max(icon_sz, ImGui::GetTextLineHeight()) + 4.0f;
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(avail_w, row_h));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+
+    const float icon_y = pos.y + (row_h - icon_sz) * 0.5f;
+    draw_icon_at(dl, icon, ImVec2(pos.x, icon_y), icon_sz);
+
+    const ImVec2 text_sz = ImGui::CalcTextSize(label);
+    const float text_x = pos.x + icon_sz + 7.0f;
+    const float text_y = pos.y + (row_h - text_sz.y) * 0.5f;
+    dl->AddText(ImVec2(text_x, text_y), ImGui::GetColorU32(kColTextPrimary), label);
+  };
+
+  auto draw_pill_item = [&](const char* label,
+                            std::initializer_list<InputPromptIcon> icons,
+                            const char* prefix = nullptr,
+                            bool icons_on_left = false,
+                            float icon_sz = 27.0f) {
+    const float avail_w = ImGui::GetContentRegionAvail().x;
+    const float pill_h = 38.0f;
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    ImGui::Dummy(ImVec2(avail_w, pill_h));
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 p_max(pos.x + avail_w, pos.y + pill_h);
+
+    dl->AddRectFilled(pos, p_max, ImGui::GetColorU32(ImVec4(0.137f, 0.153f, 0.204f, 0.72f)), 8.0f);
+    dl->AddRect(pos, p_max, ImGui::GetColorU32(ImVec4(0.196f, 0.220f, 0.290f, 0.45f)), 8.0f, 0, 1.0f);
+
+    const float pad_x = 10.0f;
+    const float icon_gap = 2.0f;
+    const ImVec2 label_sz = ImGui::CalcTextSize(label);
+    const float label_y = pos.y + (pill_h - label_sz.y) * 0.5f;
+    const float icon_y = pos.y + (pill_h - icon_sz) * 0.5f;
+
+    if (icons_on_left) {
+      float cur_x = pos.x + pad_x;
+      for (InputPromptIcon ic : icons) {
+        draw_icon_at(dl, ic, ImVec2(cur_x, icon_y), icon_sz);
+        cur_x += icon_sz + icon_gap;
+      }
+      dl->AddText(ImVec2(cur_x + 5.0f, label_y), ImGui::GetColorU32(kColTextPrimary), label);
+    } else {
+      dl->AddText(ImVec2(pos.x + pad_x, label_y), ImGui::GetColorU32(kColTextPrimary), label);
+      const float total_icons_w =
+          icons.size() > 0 ? (static_cast<float>(icons.size()) * icon_sz +
+                              static_cast<float>(icons.size() - 1) * icon_gap)
+                           : 0.0f;
+      float cur_x = p_max.x - pad_x - total_icons_w;
+      if (prefix && prefix[0] != '\0') {
+        PushFontSafe(fonts.caption);
+        const ImVec2 pref_sz = ImGui::CalcTextSize(prefix);
+        const float pref_y = pos.y + (pill_h - pref_sz.y) * 0.5f;
+        dl->AddText(ImVec2(cur_x - pref_sz.x - 5.0f, pref_y), ImGui::GetColorU32(kColTextMuted), prefix);
+        PopFontSafe(fonts.caption);
+      }
+      for (InputPromptIcon ic : icons) {
+        draw_icon_at(dl, ic, ImVec2(cur_x, icon_y), icon_sz);
+        cur_x += icon_sz + icon_gap;
+      }
     }
-    ImGui::SetNextItemWidth(ControlWidth(320.0f));
-    if (ImGui::Combo("##InputMode", &input_mode_idx, input_mode_items,
-                     IM_ARRAYSIZE(input_mode_items))) {
-      ApplyMajinInputMode(input_mode_idx == 1);
-    }
-    DrawHintText(
-        "Switches live between Gamepad and Keyboard & Mouse controls. Takes effect immediately "
-        "when you resume gameplay.");
+  };
 
-    ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
+  const char* card_title = mnk_enabled ? "KEYBOARD & MOUSE LAYOUT" : "XBOX LAYOUT";
+  if (BeginCard("CardControlsLayout", card_title, ICON_SOLAR_GAMEPAD,
+                "Input prompts by Kenney.nl (CC0)")) {
+    if (!mnk_enabled) {
+      // Top schematic box: Left inputs | Xbox Series Controller | Right inputs
+      ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.137f, 0.153f, 0.204f, 0.45f));
+      ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.196f, 0.220f, 0.290f, 0.55f));
+      ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
+      ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
+      if (ImGui::BeginChild("XboxSchematicBox", ImVec2(0.0f, 0.0f),
+                            ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY |
+                                ImGuiChildFlags_AlwaysUseWindowPadding,
+                            ImGuiWindowFlags_NoScrollbar)) {
+        if (ImGui::BeginTable("XboxSchematicTbl", 3, ImGuiTableFlags_SizingStretchProp)) {
+          ImGui::TableSetupColumn("Left", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+          ImGui::TableSetupColumn("Center", ImGuiTableColumnFlags_WidthFixed, 144.0f);
+          ImGui::TableSetupColumn("Right", ImGuiTableColumnFlags_WidthStretch, 1.0f);
+          ImGui::TableNextRow();
 
-    const bool active_mnk = rex::cvar::Query<bool>("mnk_mode");
-    ImGui::BeginDisabled(!active_mnk);
-    float mouse_sens = static_cast<float>(rex::cvar::Query<double>("mnk_sensitivity"));
-    DrawControlLabel("Mouse Sensitivity");
-    DrawExperimentalBadge();
-    ImGui::SetNextItemWidth(ControlWidth(360.0f));
-    if (ImGui::SliderFloat("##MouseSens", &mouse_sens, 0.1f, 10.0f, "%.1fx")) {
-      char buf[32];
-      snprintf(buf, sizeof(buf), "%.2f", mouse_sens);
-      rex::cvar::SetFlagByName("mnk_sensitivity", buf);
+          // Left column
+          ImGui::TableSetColumnIndex(0);
+          draw_prompt_row_right("Crouch", InputPromptIcon::kXboxLT);
+          draw_prompt_row_right("Throw Mode", InputPromptIcon::kXboxLB);
+          draw_prompt_row_right("Move", InputPromptIcon::kXboxStickL);
+          draw_prompt_row_right("Navigate", InputPromptIcon::kXboxDpad);
+
+          // Center column: Xbox Series silhouette + View / Menu pills
+          ImGui::TableSetColumnIndex(1);
+          {
+            const float col_w = ImGui::GetContentRegionAvail().x;
+            constexpr float kCtrlSz = 102.0f;
+            const ImVec2 cpos = ImGui::GetCursorScreenPos();
+            ImGui::Dummy(ImVec2(col_w, kCtrlSz));
+            draw_icon_at(ImGui::GetWindowDrawList(), InputPromptIcon::kXboxController,
+                         ImVec2(cpos.x + (col_w - kCtrlSz) * 0.5f, cpos.y), kCtrlSz);
+
+            // Compact View (Map) & Menu (Pause) strip underneath
+            const ImVec2 bpos = ImGui::GetCursorScreenPos();
+            constexpr float kPillH = 24.0f;
+            ImGui::Dummy(ImVec2(col_w, kPillH));
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            PushFontSafe(fonts.caption);
+            const float half_w = (col_w - 6.0f) * 0.5f;
+            auto draw_mini_pill = [&](float x, InputPromptIcon ic, const char* txt) {
+              const ImVec2 p0(x, bpos.y);
+              const ImVec2 p1(x + half_w, bpos.y + kPillH);
+              dl->AddRectFilled(p0, p1, ImGui::GetColorU32(ImVec4(0.059f, 0.067f, 0.090f, 0.78f)), 5.0f);
+              dl->AddRect(p0, p1, ImGui::GetColorU32(ImVec4(0.196f, 0.220f, 0.290f, 0.55f)), 5.0f, 0, 1.0f);
+              constexpr float kMiniIcon = 18.0f;
+              const ImVec2 tsz = ImGui::CalcTextSize(txt);
+              const float content_w = kMiniIcon + 4.0f + tsz.x;
+              const float start_x = x + (half_w - content_w) * 0.5f;
+              draw_icon_at(dl, ic, ImVec2(start_x, bpos.y + (kPillH - kMiniIcon) * 0.5f), kMiniIcon);
+              dl->AddText(ImVec2(start_x + kMiniIcon + 4.0f, bpos.y + (kPillH - tsz.y) * 0.5f),
+                          ImGui::GetColorU32(kColTextPrimary), txt);
+            };
+            draw_mini_pill(bpos.x, InputPromptIcon::kXboxView, "Map");
+            draw_mini_pill(bpos.x + half_w + 6.0f, InputPromptIcon::kXboxMenu, "Pause");
+            PopFontSafe(fonts.caption);
+          }
+
+          // Right column
+          ImGui::TableSetColumnIndex(2);
+          draw_prompt_row_left(InputPromptIcon::kXboxRT, "Command Partner");
+          draw_prompt_row_left(InputPromptIcon::kXboxRB, "Special Ability");
+          draw_prompt_row_left(InputPromptIcon::kXboxStickR, "Camera");
+          draw_prompt_row_left(InputPromptIcon::kXboxB, "Hold: Run / Dash");
+
+          ImGui::EndTable();
+        }
+      }
+      ImGui::EndChild();
+      ImGui::PopStyleVar(2);
+      ImGui::PopStyleColor(2);
+
+      ImGui::Dummy(ImVec2(0.0f, 6.0f));
+
+      // Face buttons 2x2 grid
+      if (ImGui::BeginTable("XboxFaceBtns", 2, ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Jump / Confirm", {InputPromptIcon::kXboxA}, nullptr, true, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Interact / Back", {InputPromptIcon::kXboxB}, nullptr, true, 27.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Attack", {InputPromptIcon::kXboxX}, nullptr, true, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Roll / Evade", {InputPromptIcon::kXboxY}, nullptr, true, 27.0f);
+        ImGui::EndTable();
+      }
+
+      ImGui::Dummy(ImVec2(0.0f, 4.0f));
+
+      // Bottom shortcut strip
+      if (ImGui::BeginTable("XboxShortcuts", 2, ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Hold: Fast-Forward", {InputPromptIcon::kXboxView}, nullptr, true, 22.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("In-Game Overlay", {InputPromptIcon::kKeyF1, InputPromptIcon::kKeyEscape},
+                       nullptr, false, 22.0f);
+        ImGui::EndTable();
+      }
+    } else {
+      // Keyboard & Mouse Layout
+      auto draw_section_label = [&](const char* title) {
+        PushFontSafe(fonts.caption);
+        ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+        ImGui::TextUnformatted(title);
+        ImGui::PopStyleColor();
+        PopFontSafe(fonts.caption);
+      };
+
+      draw_section_label("MOVEMENT & CAMERA");
+      if (ImGui::BeginTable("KbmMoveTbl", 2, ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Move",
+                       {InputPromptIcon::kKeyW, InputPromptIcon::kKeyA, InputPromptIcon::kKeyS,
+                        InputPromptIcon::kKeyD},
+                       nullptr, false, 22.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Camera", {InputPromptIcon::kMouseMove}, nullptr, false, 27.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Jump / Confirm", {InputPromptIcon::kKeySpace}, nullptr, false, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Run / Dash", {InputPromptIcon::kKeyShift}, "Hold", false, 27.0f);
+        ImGui::EndTable();
+      }
+
+      ImGui::Dummy(ImVec2(0.0f, 4.0f));
+      draw_section_label("COMBAT & PARTNER");
+      if (ImGui::BeginTable("KbmCombatTbl", 2, ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Attack", {InputPromptIcon::kMouseLeft}, nullptr, false, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Command Partner", {InputPromptIcon::kMouseRight}, nullptr, false, 27.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Interact / Back", {InputPromptIcon::kKeyE}, nullptr, false, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Roll / Evade", {InputPromptIcon::kKeyR}, nullptr, false, 27.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Crouch", {InputPromptIcon::kKeyQ}, "Hold", false, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Throw Mode", {InputPromptIcon::kKeyF}, nullptr, false, 27.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Special Ability", {InputPromptIcon::kKeyC}, nullptr, false, 27.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("D-Pad Navigate", {InputPromptIcon::kKeyArrows}, nullptr, false, 27.0f);
+        ImGui::EndTable();
+      }
+
+      ImGui::Dummy(ImVec2(0.0f, 4.0f));
+      draw_section_label("MENUS & SYSTEM");
+      if (ImGui::BeginTable("KbmMenusTbl", 3, ImGuiTableFlags_SizingStretchSame)) {
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Map / Skip", {InputPromptIcon::kKeyTab}, nullptr, false, 22.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("Pause", {InputPromptIcon::kKeyEnter}, nullptr, false, 22.0f);
+        ImGui::TableSetColumnIndex(2);
+        draw_pill_item("Overlay", {InputPromptIcon::kKeyF1, InputPromptIcon::kKeyEscape}, nullptr,
+                       false, 22.0f);
+        ImGui::EndTable();
+      }
     }
-    DrawHintText("Camera look sensitivity when playing with Keyboard & Mouse.");
-    ImGui::EndDisabled();
   }
   EndCard();
+}
+
+void InGameMenuDialog::DrawControlsTab() {
+  DrawTabPageHeader(ICON_SOLAR_GAMEPAD, "Controls",
+                    "Switch between Gamepad and Keyboard & Mouse input and inspect active bindings.");
+
+  auto draw_input_card = [&]() {
+    if (BeginCard("CardControlsInput", "INPUT", ICON_SOLAR_GAMEPAD)) {
+      const bool mnk_enabled = rex::cvar::Query<bool>("mnk_mode");
+      int input_mode_idx = mnk_enabled ? 1 : 0;
+      const char* input_mode_items[] = {"Controller (Gamepad)", "Keyboard & Mouse"};
+
+      DrawControlLabel("Input Mode");
+      if (mnk_enabled) {
+        DrawExperimentalBadge();
+      }
+      ImGui::SetNextItemWidth(ControlWidth(320.0f));
+      if (ImGui::Combo("##InputMode", &input_mode_idx, input_mode_items,
+                       IM_ARRAYSIZE(input_mode_items))) {
+        ApplyMajinInputMode(input_mode_idx == 1);
+      }
+      DrawHintText(
+          "Switches live between Gamepad and Keyboard & Mouse controls. Takes effect immediately "
+          "when you resume gameplay.");
+
+      ImGui::Spacing();
+      ImGui::Separator();
+      ImGui::Spacing();
+
+      const bool active_mnk = rex::cvar::Query<bool>("mnk_mode");
+      ImGui::BeginDisabled(!active_mnk);
+      float mouse_sens = static_cast<float>(rex::cvar::Query<double>("mnk_sensitivity"));
+      DrawControlLabel("Mouse Sensitivity");
+      DrawExperimentalBadge();
+      ImGui::SetNextItemWidth(ControlWidth(360.0f));
+      if (ImGui::SliderFloat("##MouseSens", &mouse_sens, 0.1f, 10.0f, "%.1fx")) {
+        char buf[32];
+        snprintf(buf, sizeof(buf), "%.2f", mouse_sens);
+        rex::cvar::SetFlagByName("mnk_sensitivity", buf);
+      }
+      DrawHintText("Camera look sensitivity when playing with Keyboard & Mouse.");
+      ImGui::EndDisabled();
+    }
+    EndCard();
+  };
+
+  const bool side_by_side = ImGui::GetContentRegionAvail().x >= 720.0f;
+  if (side_by_side) {
+    if (ImGui::BeginTable("ControlsTwoCol", 2, ImGuiTableFlags_SizingStretchProp)) {
+      ImGui::TableSetupColumn("InputCol", ImGuiTableColumnFlags_WidthStretch, 0.42f);
+      ImGui::TableSetupColumn("LayoutCol", ImGuiTableColumnFlags_WidthStretch, 0.58f);
+      ImGui::TableNextRow();
+      ImGui::TableSetColumnIndex(0);
+      draw_input_card();
+      ImGui::TableSetColumnIndex(1);
+      DrawDeviceLayoutCard(rex::cvar::Query<bool>("mnk_mode"));
+      ImGui::EndTable();
+    }
+  } else {
+    draw_input_card();
+    DrawDeviceLayoutCard(rex::cvar::Query<bool>("mnk_mode"));
+  }
 }
 
 void InGameMenuDialog::DrawFixesTab() {

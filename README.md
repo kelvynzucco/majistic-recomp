@@ -9,10 +9,10 @@
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)]()
 [![C++23](https://img.shields.io/badge/Standard-C%2B%2B23-00599C.svg)]()
-[![Direct3D 12](https://img.shields.io/badge/Graphics-Direct3D%2012-107C10.svg)]()
 [![Vulkan](https://img.shields.io/badge/Graphics-Vulkan-E62117.svg)]()
+[![Direct3D 12](https://img.shields.io/badge/Direct3D%2012-Deprecated%20%2F%20Unsupported-64748b.svg)]()
 
-Early Prototype (WIP) · Native C++23 · Direct3D 12 & Vulkan · 60 FPS Target · Custom Launcher
+Early Prototype (WIP) · Native C++23 · Vulkan Renderer · 30 / 60 / Uncapped FPS · Custom Launcher & In-Game Overlay
 
 </div>
 
@@ -40,19 +40,23 @@ Early Prototype (WIP) · Native C++23 · Direct3D 12 & Vulkan · 60 FPS Target �
 
 ## Overview
 
-**Majistic Recomp** is an open-source static recompilation of the classic 2010 action-adventure game **Majin and the Forsaken Kingdom** (originally developed by Game Republic and published by Bandai Namco for the Xbox 360). It translates original PowerPC machine code into native, optimized C++23, running on modern Windows x64 hardware via the **ReIGlue / ReXGlue SDK** with dedicated **Direct3D 12** and **Vulkan** graphics runtimes derived from Xenia and Forza Horizon 1: ReImagined.
+**Majistic Recomp** is an open-source static recompilation of the classic 2010 action-adventure game **Majin and the Forsaken Kingdom** (originally developed by Game Republic and published by Bandai Namco for the Xbox 360). It translates original PowerPC machine code into native, optimized C++23, running on modern Windows x64 hardware via the **ReIGlue / ReXGlue SDK** with a dedicated **Vulkan** graphics runtime derived from Xenia and Forza Horizon 1: ReImagined.
 
-By translating game logic into native CPU instructions and mapping Xbox 360 GPU calls through a Direct3D 12 runtime, the project currently implements:
-- **60 FPS gameplay target** with experimental delta-time normalization hooks.
-- **Multi-threaded startup PSO compilation**, significantly reducing runtime shader stuttering.
-- **Native Host Render Target (RTV) rendering**, providing direct Direct3D 12 execution without requiring slow ROV interlocks.
-- **Reverse-engineered graphics subsystem**, featuring custom hooks for post-processing effects (`SysKemumaki`), dynamic camera FOV scaling, and Direct3D presentation pacing (analyzed with [REA](https://github.com/morluto/rea)).
-- **Full-Resolution SSSM Fix & Shadow Scaling (PAL & USA):** Eliminates the character silhouette light halo while preserving Pre-Z depth, with configurable shadow map resolution scaling (`1x`/`2x`/`4x`), De-Dither post-processing, and Vulkan/D3D12 feature parity.
+> [!NOTE]
+> **GRAPHICS BACKEND SUPPORT (VULKAN ONLY FOR NOW):**
+> **Vulkan** is the active, supported, and recommended graphics backend. **Direct3D 12 (D3D12) support has been discontinued for the time being** (marked as deprecated and hidden behind Developer Mode) while development focuses exclusively on Vulkan rendering accuracy, shadow fidelity, post-processing parity, and shader pipeline caching.
+
+By translating game logic into native CPU instructions and mapping Xbox 360 Xenos GPU calls through the Vulkan runtime, the project currently implements:
+- **Configurable frame rate targets (`30` / `60` / `Uncapped` FPS)** with live hot-reload switching and experimental physics/animation normalization hooks.
+- **Clean-room local shader reconstruction & monolithic Vulkan pipeline cache (`.monolithic.vkpc`)**, significantly reducing runtime shader stuttering.
+- **Reverse-engineered graphics subsystem**, featuring custom hooks for post-processing effects (`SysKemumaki`), bokeh/native depth of field, bloom, fog, Tepeu ambient VFX, Tyndall360 sun god-rays, dynamic camera FOV scaling, and waitable-timer presentation pacing (analyzed with [REA](https://github.com/morluto/rea)).
+- **Advanced Vulkan shadow & foliage rendering (PAL & USA):** Eliminates the character silhouette light halo (`SSSM`) while preserving Pre-Z depth, adds configurable shadow map scaling (`1x`/`2x`/`4x`), sub-texel PCF filtering, receiver plane bias, two-sided casters, world-space cascade snapping, and 4-mode foliage alpha cutout.
+- **In-Game ImGui Settings Overlay (`F1` / `Esc`):** Fullscreen or draggable windowed overlay with live hot-reload controls, input blocking while open, live Gamepad ↔ Keyboard & Mouse switching, visual Xbox / Keyboard & Mouse control diagrams (Kenney.nl Input Prompts), and one-click saving back to the launcher config.
 - **Synchronized fast-forward & instant boot:** Clean fast-forward for in-game dialogues and cutscenes with dynamic audio frequency scaling, plus instant intro logo bypass straight to the title screen.
 - **Multi-language & independent audio support:** Selectable Text/UI and Voiceover Audio languages independently, with automatic PAL/USA edition and disc asset language detection.
 - **Save Profiles Manager & `.savistic` packages:** Create, switch, duplicate, rename, import, and export isolated save profiles (with achievements and optional launcher settings) under `game-data/runtime/saves/`.
-- **Configurable resolutions** (720p, 1080p, 1440p, 4K) paired with built-in **AMD FidelityFX FSR 1.0**, **CAS**, **De-Dither**, and **FXAA** post-processing.
-- **Desktop Launcher** powered by Tauri v2 and Tailwind CSS, featuring configuration controls, automatic clean-reinstall updates with save migration, integrated Developer Mode toggle, and portable game-data management.
+- **Configurable resolutions & render scaling** (`720p` / `1080p` / `1440p` / `4K` output, `1x` / `2x` / `3x` native draw scale) paired with **AMD FidelityFX FSR 1.0**, **CAS**, **De-Dither**, and **FXAA** post-processing.
+- **Desktop Launcher** powered by Tauri v2 and Tailwind CSS, featuring live configuration controls, interactive Xbox & Keyboard/Mouse button layouts, automatic clean-reinstall updates with save migration, integrated Developer Mode toggle, and portable game-data management.
 
 ---
 
@@ -72,11 +76,11 @@ All **34,247 PowerPC functions** have been mapped and recompiled with **zero unr
 
 ## Key Technical Highlights
 
-### 1. Direct3D 12 Renderer & Frame Pacing (60 FPS Target)
-- **Frametime Pacing:** Benchmarked on modern GPUs (e.g., RTX 3060 Ti) targeting steady 16.6ms frame intervals.
-- **Default Host Render Target (RTV) Mode:** Restored CPU-side vertex height estimation in `draw_extent_estimator.cpp`, preventing 2D clears from claiming all 2048 EDRAM tiles and resolving the black 3D screen regression in non-ROV mode.
-- **UI Presenter Loop Fix:** Resolved an architectural regression where toast dialogs kept the presenter trapped in uncapped UI repaints, restoring true cadence presentation (`PaintMode::kGuestOutputThreadImmediately`).
-- **GPU Bandwidth Tuning:** Emulates gamma render targets with 32bpp (`R8G8B8A8_UNORM`) saving 50% VRAM bandwidth over 64bpp, restored native anisotropic filtering, and disabled synchronous GPU-to-CPU memexport readbacks.
+### 1. Vulkan Renderer & Presentation Pacing (Primary Backend)
+- **Active Supported Backend:** All ongoing graphics engineering targets **Vulkan** via **ReIGlue** Xenos GPU emulation (FBO render target path, SPIR-V constant-only texture fetch translation, texture cache barriers, and null-descriptor handling for accurate 2D UI and 3D geometry).
+- **Direct3D 12 Status:** D3D12 is **no longer actively supported or maintained for now** (deprecated in the launcher and bypassed by Vulkan-only features such as shadow depth bias tuning, bokeh DoF, and live render scaling).
+- **Frametime Pacing & UI Loop Stability:** Waitable-timer frame presentation pacing (`vulkan_hooks.cpp`), live hot-reload frame rate limiting (`30` / `60` / `Uncapped`), and continuous vs. guest-driven UI repaint separation (`PaintMode::kGuestOutputThreadImmediately`).
+- **GPU Bandwidth & Shadow Tuning:** 32bpp gamma render targets (`R8G8B8A8_UNORM`), native anisotropic filtering, disabled synchronous memexport readbacks, Vulkan PCF shadow filtering, receiver plane bias, two-sided shadow casters, and world-space cascade snapping.
 
 ### 2. Clean-Room Shader Pre-Compilation & Multi-Threaded Pipeline Warm-Up
 - **100% Clean-Room Shader Distribution:** No original shader microcode (`.xsh`) or proprietary game assets are distributed in the repository or release packages. Instead, the release includes only a portable pipeline state description list (`4E4D0816.fbo.vk.xpl`, currently cataloging **381 Vulkan pipelines**, containing 64-bit `XXH3` hashes and render state bitfields) and a reconstruction recipe map (`shader_recipes.json` with **257 core shader recipes**).
@@ -88,24 +92,18 @@ All **34,247 PowerPC functions** have been mapped and recompiled with **zero unr
 - Holding `Select`/`Back` (controller) or `Tab` (keyboard) during in-game cutscenes and dialogues triggers clean fast-forward (`2x`, `4x`, `6x`, `8x`).
 - Integrated dynamic audio stream frequency scaling via SDL3 (`SDL_SetAudioStreamFrequencyRatio`), preserving voice clarity and releasing audio channels naturally without muting or corruption.
 
-### 4. Scalable Display & Modern Controls
-- **Display Output:** Selectable output between 720p, 1080p, 1440p, and 4K UHD.
-- **Draw Scaling:** Native 1x (720p), 2x (1440p), and 3x (4K).
-- **Upscaling & Anti-Aliasing:** Integrated AMD FSR 1.0 (EASU edge-adaptive scaling + RCAS contrast-adaptive sharpening), Contrast-Adaptive Sharpening (CAS), Bilinear stretching, and FXAA.
-- **Input Profiles:** Controller (via SDL3 / XInput) and fully remappable Keyboard + Mouse with configurable mouse look sensitivity.
+### 4. Scalable Display, In-Game Overlay & Modern Controls
+- **Display Output & Scaling:** Selectable output between 720p, 1080p, 1440p, and 4K UHD, with live hot-reload internal draw scaling (`1x` / `2x` / `3x`) in Vulkan.
+- **Upscaling & Post-Processing:** Integrated AMD FSR 1.0 (EASU + RCAS), CAS, Bilinear scaling, De-Dither, FXAA, 4-mode foliage alpha cutout, bokeh/native Depth of Field, Bloom, Fog, Tepeu Ambient VFX, and Tyndall360 sun god-rays.
+- **Input & Overlay Isolation:** Supports Gamepad (SDL3 / XInput) and Keyboard + Mouse with configurable mouse look sensitivity, live switching between devices inside the In-Game Overlay (`F1` / `Esc`), full game input suppression while the overlay is open, and visual Xbox / Keyboard & Mouse control guides powered by Kenney.nl Input Prompts.
 
-### 5. Vulkan Backend (Operational via ReIGlue)
-- Fully functional Vulkan rendering powered by **ReIGlue** Xenos GPU emulation and SPIR-V constant-fetch handling.
-- Resolves texture binding null-descriptors, enabling accurate 2D UI menus, fonts, textures, and 3D geometry rendering.
-- Includes waitable-timer frame presentation pacing (`vulkan_hooks.cpp`) and native FSR 1 / CAS post-processing.
-
-### 6. High Frame Rate Physics & Animation Fixes
+### 5. High Frame Rate Physics & Animation Fixes
 - **Collision Edge Step Scaling (`step_fix`):** At high frame rates (60+ FPS), character movement steps into small lips, ledges, or stair edges could resolve backwards rather than upwards, creating invisible walls. Incorporates root-motion scaling hooks (researched by ArthurMS15) to smoothly scale step distance when blocked, allowing characters to climb edges naturally just like on console.
 - **Sub-Motion & Object Animation Speed Normalization (`anim_speed`):** Fixes partial animations (Majin's facial expressions, Tepeu's gesture commands, healing animations) and certain world objects running 2x to 4x too fast above 30 FPS by dynamically scaling them by frame delta-time.
 - **Frame-Time Smoothing (`frame_timer`):** Evens out frame time steps to keep game delta-time in lockstep with real time, avoiding collision jitter.
-- **Camera FOV & Post-Processing Controls:** Configurable field-of-view multiplier (`--majin_fov_scale`) and switches for pause blur (`--majin_pause_blur`), depth of field (`--majin_dof`), and glare/bloom (`--majin_bloom`). The underlying graphics routines, post-processing pipeline (`SysKemumaki`), and camera projection matrices were analyzed and mapped with the assistance of [REA](https://github.com/morluto/rea).
+- **Camera FOV & Draw Distance:** Configurable field-of-view multiplier (`--majin_fov_scale`) and draw distance scaling (`--majin_draw_distance_scale`). The underlying graphics routines, post-processing pipeline (`SysKemumaki`), and camera projection matrices were analyzed and mapped with the assistance of [REA](https://github.com/morluto/rea).
 
-### 7. CPU Codegen & Compiler Optimizations (Issues #17 & #19)
+### 6. CPU Codegen & Compiler Optimizations (Issues #17 & #19)
 - **Non-Volatile Guest Memory Accessors:** Modified the ReXGlue codegen template (`resources/templates/codegen/pch_h.inja` via `patches/rexglue-0.10.0/codegen-nonvolatile-memory-accessors.patch`) to remove restrictive `volatile` qualifiers from standard guest memory macros (`REX_LOAD_*` and `REX_STORE_*`). This enables Clang/LLVM to perform register promotion, SSA value caching, Common Subexpression Elimination (CSE), and Dead Store Elimination (DSE) without constant redundant roundtrips to host RAM/cache. Multi-thread memory ordering remains strictly protected via `std::atomic_thread_fence` and `std::atomic` compare-exchange operations.
 - **`x86-64-v3` Target Architecture (AVX2/FMA/BMI2):** Translation units compile with modern ISA extensions (`-march=x86-64-v3 -mavx2 -mfma -mbmi -mbmi2 -ffp-contract=fast`), enabling hardware `movbe` (big-endian moves folded directly into load/store instructions), single-cycle fused multiply-add for transform matrices, and native 256-bit SIMDe AltiVec (VMX128) skeletal animation lowering.
 - **Link-Time Optimization (ThinLTO):** Release builds enable ThinLTO (`CMAKE_INTERPROCEDURAL_OPTIMIZATION` / `-flto=thin`), allowing aggressive function inlining and constant folding across all 180+ recompiled translation units without prohibitive link times.
@@ -158,7 +156,7 @@ Majin Recomp/
 | **In-Game Settings (Overlay)** | F1 / Esc | F1 / Esc | **F1 / Esc** |
 | **In-Game Status / Pause** | Start / Menu | Options | **Enter** |
 | **Map / Fast-Forward** | Back / View | Share / Touchpad | **Tab** |
-| **Quit Game** | Guide / Esc | PS / Esc | **Esc (via In-Game Overlay)** |
+| **Quit Game** | F1 / Esc (via In-Game Overlay) | F1 / Esc (via In-Game Overlay) | **F1 / Esc (via In-Game Overlay)** |
 
 ---
 
@@ -190,7 +188,7 @@ git clone https://github.com/kelvynzucco/majistic-recomp.git
 cd majistic-recomp
 ```
 
-#### 2. Prepare and build the local ReXGlue SDK (v0.10.0)
+#### 2. Prepare and build the local ReXGlue SDK (v0.10.0 + patches)
 ```powershell
 .\scripts\prepare-sdk-source.ps1
 .\scripts\build-sdk-local.ps1
@@ -227,9 +225,9 @@ cd launcher
 npm run tauri dev
 ```
 
-Alternatively, you can launch directly via the CLI runner:
+Alternatively, you can launch directly via the CLI runner (using the supported Vulkan backend):
 ```powershell
-.\scripts\run-usa.ps1 -RenderingPath Default -Resolution 1080p -FrameRate 60
+.\scripts\run-usa.ps1 -RenderingPath Vulkan -WindowSize 1920x1080 -FrameRateMode 60
 ```
 
 ### Known Issues
@@ -251,7 +249,8 @@ RTSS keeps working normally inside the game; the exclusions only affect the laun
 - **morluto / [REA (Reverse Engineering Assistant)](https://github.com/morluto/rea):** Reverse engineering assistant and toolkit utilized during development to inspect and deconstruct the game's graphics subsystem and rendering pipeline. Specifically aided in analyzing the post-processing effect pipeline (`SysKemumaki`), tracing camera projection matrix calculations and frustum culling structures, and reverse engineering Direct3D presentation routines.
 - **[ReIGlue Project](https://github.com/FH1-ReImagined/ReIGlue) & [Forza Horizon 1: ReImagined](https://github.com/FH1-ReImagined/ForzaHorizon1-ReImagined):** Custom ReXGlue fork by Dyotson, Sean O'Connor, Scott, and FH1-ReImagined contributors. Developed essential Xenos GPU emulation accuracy fixes, SPIR-V constant-only texture fetch translations, texture cache barriers, and Vulkan presenter improvements that enabled full Vulkan backend rendering.
 - **[Pinyon Shift Project](https://github.com/pinyon-shift):** Presentation and frame submission architecture concepts incorporated in ReIGlue.
-- **[ReXGlue Project](https://github.com/rexglue/rexglue-sdk) & [Xenia Project](https://github.com/xenia-project/xenia):** Static recompilation toolkit, PowerPC intermediate representation, and Xbox 360 Direct3D 12 GPU emulation architecture.
+- **[ReXGlue Project](https://github.com/rexglue/rexglue-sdk) & [Xenia Project](https://github.com/xenia-project/xenia):** Static recompilation toolkit, PowerPC intermediate representation, and Xbox 360 Xenos GPU emulation architecture.
+- **[Kenney.nl Input Prompts](https://kenney.nl/assets/input-prompts):** Public domain (CC0) controller, keyboard, and mouse vector/sprite prompts used in the Desktop Launcher and embedded inside the In-Game ImGui Settings Overlay (license preserved in [`LICENSES/dependencies/kenney-input-prompts/LICENSE.txt`](LICENSES/dependencies/kenney-input-prompts/LICENSE.txt)).
 - **Game Republic & Bandai Namco:** The original developers and publishers of this classic game.
 
 ---

@@ -6,8 +6,10 @@
 
 #include <rex/ui/imgui_dialog.h>
 #include <rex/ui/imgui_drawer.h>
+#include <rex/ui/immediate_drawer.h>
 
 #include <functional>
+#include <memory>
 #include <string>
 
 namespace majin {
@@ -17,7 +19,8 @@ class InGameMenuDialog : public rex::ui::ImGuiDialog {
   InGameMenuDialog(rex::ui::ImGuiDrawer* imgui_drawer,
                    std::function<void()> on_resume,
                    std::function<void()> on_quit,
-                   std::function<void()> on_clear_caches = nullptr);
+                   std::function<void()> on_clear_caches = nullptr,
+                   rex::ui::ImmediateDrawer* immediate_drawer = nullptr);
   ~InGameMenuDialog() override;
 
  protected:
@@ -38,15 +41,20 @@ class InGameMenuDialog : public rex::ui::ImGuiDialog {
   void DrawShadowTab();
   void DrawAtmosphereTab();
   void DrawControlsTab();
+  void DrawDeviceLayoutCard(bool mnk_enabled);
   void DrawFixesTab();
   void DrawPreferencesTab();
   void DrawQuitConfirmModal();
 
+  ImTextureID EnsurePromptsAtlasTexture();
   bool SaveSettingsToLauncherConfig();
 
   std::function<void()> on_resume_;
   std::function<void()> on_quit_;
   std::function<void()> on_clear_caches_;
+  rex::ui::ImmediateDrawer* immediate_drawer_ = nullptr;
+  std::unique_ptr<rex::ui::ImmediateTexture> prompts_atlas_texture_;
+  bool prompts_atlas_load_attempted_ = false;
 
   Tab active_tab_ = Tab::kGraphics;
   bool show_quit_confirm_ = false;

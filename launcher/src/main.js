@@ -375,6 +375,9 @@ const elements = {
   mouseSensitivityContainer: document.getElementById("mouseSensitivityContainer"),
   mouseSensitivity: document.getElementById("mouseSensitivity"),
   mouseSensitivityVal: document.getElementById("mouseSensitivityVal"),
+  deviceLayoutTitle: document.getElementById("deviceLayoutTitle"),
+  gamepadLayoutView: document.getElementById("gamepadLayoutView"),
+  kbmLayoutView: document.getElementById("kbmLayoutView"),
   skipCutscenes: document.getElementById("skipCutscenes"),
   skipIntroLogos: document.getElementById("skipIntroLogos"),
   gameDataRoot: document.getElementById("gameDataRoot"),
@@ -739,6 +742,15 @@ function updateInputModeVisibility() {
   elements.mouseSensitivityContainer.classList.toggle("hidden", !isKbm);
   if (isKbm && elements.mouseSensitivity) {
     updateSliderFill(elements.mouseSensitivity);
+  }
+  if (elements.gamepadLayoutView && elements.kbmLayoutView) {
+    elements.gamepadLayoutView.classList.toggle("hidden", isKbm);
+    elements.kbmLayoutView.classList.toggle("hidden", !isKbm);
+  }
+  if (elements.deviceLayoutTitle) {
+    elements.deviceLayoutTitle.textContent = isKbm
+      ? "Keyboard & Mouse Layout"
+      : "Xbox Layout";
   }
 }
 

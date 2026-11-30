@@ -27,6 +27,7 @@ const MANAGED_DIRS_TO_CLEAN: &[&str] = &[
     "tools",
     "src",
     "branding",
+    "texture-packs",
     "LICENSES",
     "launcher",
     "reports",

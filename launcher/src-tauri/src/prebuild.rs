@@ -455,10 +455,12 @@ pub fn rebuild_prebuild_shader_cache(
                 }
                 let raw_bytes = file_cache.get("loaded-image.bin").unwrap();
                 if raw_off + recipe.byte_length > raw_bytes.len() {
-                    return Err(format!(
-                        "Recipe {} raw slice out of bounds in loaded-image.bin",
-                        recipe.hash
+                    emit_log(&format!(
+                        "[Clean-Room] Skipping raw_* recipe {} (offset {}+{} exceeds loaded-image.bin size {}).",
+                        recipe.hash, raw_off, recipe.byte_length, raw_bytes.len()
                     ));
+                    skipped_raw_count += 1;
+                    continue;
                 }
                 raw_bytes[raw_off..raw_off + recipe.byte_length].to_vec()
             }
@@ -505,6 +507,14 @@ pub fn rebuild_prebuild_shader_cache(
             .map_err(|e| format!("Invalid recipe hash '{}': {}", recipe.hash, e))?;
         let computed_hash = xxh3_64bits(&ucode);
         if computed_hash != expected_hash {
+            if recipe.source_file == "loaded-image.bin" {
+                emit_log(&format!(
+                    "[Clean-Room] Skipping edition-specific raw_* recipe {} (XXH3 mismatch {:016X} != {:016X}).",
+                    recipe.hash, computed_hash, expected_hash
+                ));
+                skipped_raw_count += 1;
+                continue;
+            }
             return Err(format!(
                 "Clean-Room XXH3_64bits verification failed for shader {}: expected {:016X}, got {:016X}",
                 recipe.hash, expected_hash, computed_hash
@@ -605,8 +615,8 @@ mod tests {
         })
         .expect("rebuild_prebuild_shader_cache failed");
 
-        assert_eq!(summary.total_recipes, 257);
-        assert_eq!(summary.reconstructed_count, 257);
+        assert_eq!(summary.total_recipes, 261);
+        assert_eq!(summary.reconstructed_count, 261);
         assert_eq!(summary.skipped_raw_count, 0);
         assert!(summary.xsh_path.exists());
         assert!(summary.xpl_path.exists());

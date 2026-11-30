@@ -163,7 +163,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // Default configuration structure (matches the "Medium" graphics preset)
 const defaultSettings = {
   WindowSize: "1280x720",
-  Fullscreen: false,
+  Fullscreen: true,
   RenderScale: 1,
   ShadowScale: 1,
   ShadowPcfMode: "bilinear",
@@ -189,7 +189,7 @@ const defaultSettings = {
   CutsceneSpeed: 4,
   InputMode: "Controller",
   HdButtonPrompts: true,
-  GamepadPromptStyle: "xbox",
+  GamepadPromptStyle: "auto",
   MouseSensitivity: 1.0,
   RecordPerformance: false,
   GameDataRoot: "game-data",
@@ -920,6 +920,9 @@ async function updateConnectedGamepads(preferredMode = null) {
 
   const currentKey = gamepads.join("|||");
   if (currentKey === lastConnectedGamepadsKey && preferredMode === null) {
+    if (!gamepadLayoutManuallyChosen) {
+      updateInputModeVisibility();
+    }
     return;
   }
   lastConnectedGamepadsKey = currentKey;
@@ -1137,7 +1140,7 @@ function updateDisplayModeState() {
 // ==========================================
 function populateForm(settings) {
   populateWindowSizeOptions(settings.WindowSize || "1280x720");
-  if (elements.fullscreen) elements.fullscreen.value = String(!!settings.Fullscreen);
+  if (elements.fullscreen) elements.fullscreen.value = String(settings.Fullscreen ?? true);
   updateDisplayModeState();
   if (elements.renderScale) elements.renderScale.value = String(settings.RenderScale || 1);
   if (elements.shadowScale) elements.shadowScale.value = String(settings.ShadowScale !== undefined ? settings.ShadowScale : 1);
@@ -1220,6 +1223,8 @@ function populateForm(settings) {
   if (settings.GamepadPromptStyle === "playstation" || settings.GamepadPromptStyle === "xbox") {
     gamepadLayoutStyle = settings.GamepadPromptStyle;
     gamepadLayoutManuallyChosen = true;
+  } else {
+    gamepadLayoutManuallyChosen = false;
   }
   updateConnectedGamepads(settings.InputMode || "Controller");
   if (elements.cutsceneSpeed) elements.cutsceneSpeed.value = String(settings.CutsceneSpeed || 4);
@@ -1318,7 +1323,7 @@ function populateForm(settings) {
 function readForm() {
   return {
     WindowSize: elements.windowSize?.value || "1280x720",
-    Fullscreen: elements.fullscreen ? elements.fullscreen.value === "true" : false,
+    Fullscreen: elements.fullscreen ? elements.fullscreen.value === "true" : true,
     RenderScale: safeInt(elements.renderScale?.value, 1),
     ShadowScale: safeInt(elements.shadowScale?.value, 1),
     ShadowPcfMode: elements.shadowPcfMode?.value || currentSettings.ShadowPcfMode || "bilinear",
@@ -1345,7 +1350,9 @@ function readForm() {
     CutsceneSpeed: safeInt(elements.cutsceneSpeed?.value, 4),
     InputMode: elements.inputMode?.value || "Controller",
     HdButtonPrompts: elements.hdButtonPrompts ? elements.hdButtonPrompts.checked : true,
-    GamepadPromptStyle: gamepadLayoutStyle === "playstation" ? "playstation" : "xbox",
+    GamepadPromptStyle: gamepadLayoutManuallyChosen
+      ? (gamepadLayoutStyle === "playstation" ? "playstation" : "xbox")
+      : "auto",
     MouseSensitivity: elements.mouseSensitivity ? safeFloat(elements.mouseSensitivity.value, 1.0) : safeFloat(currentSettings.MouseSensitivity, 1.0),
     RecordPerformance: currentSettings.RecordPerformance ?? false,
     GameDataRoot: elements.gameDataRoot?.value ? elements.gameDataRoot.value.trim() : "game-data",
@@ -1594,6 +1601,7 @@ if (elements.btnBrowseGameData) {
         await invoke("save_settings", { settings });
         await updateGameStatus();
         await loadAvailableLanguages(currentSettings.Language, currentSettings.AudioLanguage);
+        await updateShaderCacheInfo();
       }
     } catch (err) {
       await showErrorDialog("Folder Selection Error", String(err));
@@ -3772,6 +3780,7 @@ async function init() {
   initCustomSelects();
   await detectScreenResolution();
   populateForm(currentSettings);
+  await updateConnectedGamepads(currentSettings.InputMode || "Controller");
   await loadAvailableLanguages(currentSettings.Language, currentSettings.AudioLanguage);
   applyDevModeUI(initialDev);
   await updateGameStatus();

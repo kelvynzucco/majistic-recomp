@@ -45,7 +45,7 @@ fn default_input_mode() -> String {
     "Controller".into()
 }
 fn default_gamepad_prompt_style() -> String {
-    "xbox".into()
+    "auto".into()
 }
 
 fn default_game_data_root() -> String {
@@ -333,7 +333,7 @@ where
 pub struct Settings {
     #[serde(default = "default_window_size")]
     pub window_size: String,
-    #[serde(default = "default_false", deserialize_with = "deserialize_nullable_bool_false")]
+    #[serde(default = "default_true", deserialize_with = "deserialize_nullable_bool_true")]
     pub fullscreen: bool,
     #[serde(default = "default_render_scale", deserialize_with = "deserialize_nullable_u32_render_scale")]
     pub render_scale: u32,
@@ -443,7 +443,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             window_size: "1280x720".into(),
-            fullscreen: false,
+            fullscreen: true,
             render_scale: 1,
             shadow_scale: 1,
             shadow_pcf_mode: "bilinear".into(),
@@ -466,7 +466,7 @@ impl Default for Settings {
             cutscene_speed: 4,
             input_mode: "Controller".into(),
             hd_button_prompts: true,
-            gamepad_prompt_style: "xbox".into(),
+            gamepad_prompt_style: "auto".into(),
             mouse_sensitivity: 1.0,
             record_performance: false,
             game_data_root: "game-data".into(),
@@ -594,9 +594,10 @@ fn check_game_status() -> Result<GameStatus, String> {
     let has_unpacked_image = game_data_dir.join("unpacked/loaded-image.bin").exists()
         || root.join("prototype-usa/private/loaded-image.bin").exists();
     let exe_unified = game_data_dir.join("bin/majin.exe");
+    let exe_bundled = root.join("game-data/bin/majin.exe");
     let exe_proto_usa = root.join("prototype-usa/out/build/win-amd64-release/majin.exe");
     let exe_proto_pal = root.join("prototype/out/build/win-amd64-release/majin.exe");
-    let has_executable = exe_unified.exists() || exe_proto_usa.exists() || exe_proto_pal.exists();
+    let has_executable = exe_unified.exists() || exe_bundled.exists() || exe_proto_usa.exists() || exe_proto_pal.exists();
     let is_ready = has_game_data && has_executable;
 
     let display_game_data_path = if let Ok(rel) = game_data_dir.strip_prefix(&root) {
@@ -1165,7 +1166,7 @@ fn run_vulkan_shader_precompile_pipeline(
                                     let parts: Vec<&str> = rest.split('/').collect();
                                     if parts.len() == 2 {
                                         let curr = parts[0].trim().parse::<u32>().unwrap_or(0);
-                                        let total = parts[1].trim().parse::<u32>().unwrap_or(381);
+                                        let total = parts[1].trim().parse::<u32>().unwrap_or(396);
                                         let status_text = format!(
                                             "Compiling Vulkan pipelines ({}/{})...",
                                             curr, total
@@ -1253,7 +1254,7 @@ fn precompile_shaders(app: tauri::AppHandle, settings: Settings) -> Result<(), S
     Ok(())
 }
 
-pub const BASELINE_PIPELINE_COUNT: usize = 381;
+pub const BASELINE_PIPELINE_COUNT: usize = 396;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ShaderCacheInfo {
@@ -1542,10 +1543,27 @@ fn launch_game(app_handle: tauri::AppHandle, settings: Settings) -> Result<(), S
         settings.input_mode,
         format!("-HdButtonPrompts:${}", settings.hd_button_prompts),
         "-GamepadPromptStyle".to_string(),
-        if settings.gamepad_prompt_style == "playstation" {
-            "playstation".to_string()
-        } else {
-            "xbox".to_string()
+        match settings.gamepad_prompt_style.trim().to_ascii_lowercase().as_str() {
+            "playstation" => "playstation".to_string(),
+            "xbox" => "xbox".to_string(),
+            _ => {
+                let pads = get_connected_gamepads();
+                let is_ps = pads
+                    .first()
+                    .map(|name| {
+                        let lower = name.to_ascii_lowercase();
+                        lower.contains("playstation")
+                            || lower.contains("dualshock")
+                            || lower.contains("dualsense")
+                            || lower.contains("sony")
+                    })
+                    .unwrap_or(false);
+                if is_ps {
+                    "playstation".to_string()
+                } else {
+                    "xbox".to_string()
+                }
+            }
         },
         "-MouseSensitivity".to_string(),
         settings.mouse_sensitivity.to_string(),
@@ -2018,13 +2036,57 @@ fn get_connected_gamepads() -> Vec<String> {
                 p_data: *mut c_void,
                 pcb_size: *mut u32,
             ) -> u32;
+
+            fn CreateFileW(
+                lp_file_name: *const u16,
+                dw_desired_access: u32,
+                dw_share_mode: u32,
+                lp_security_attributes: *const c_void,
+                dw_creation_disposition: u32,
+                dw_flags_and_attributes: u32,
+                h_template_file: *mut c_void,
+            ) -> *mut c_void;
+
+            fn CloseHandle(h_object: *mut c_void) -> i32;
         }
+
+        fn extract_hex_id(upper_path: &str, prefixes: &[&str]) -> Option<u32> {
+            for prefix in prefixes {
+                if let Some(pos) = upper_path.find(prefix) {
+                    let rest = &upper_path[pos + prefix.len()..];
+                    let hex_run: String = rest
+                        .chars()
+                        .take_while(|c| c.is_ascii_hexdigit())
+                        .collect();
+                    if hex_run.len() >= 4 {
+                        let tail = &hex_run[hex_run.len() - 4..];
+                        if let Ok(val) = u32::from_str_radix(tail, 16) {
+                            return Some(val);
+                        }
+                    }
+                }
+            }
+            None
+        }
+
+        type PfnHidDGetProductString = unsafe extern "system" fn(*mut c_void, *mut c_void, u32) -> u8;
 
         let mut num_devices: u32 = 0;
         let list_item_size = std::mem::size_of::<RAWINPUTDEVICELIST>() as u32;
         let mut xinput_raw_count: usize = 0;
 
         unsafe {
+            let h_hid = windows_sys::Win32::System::LibraryLoader::LoadLibraryA(b"hid.dll\0".as_ptr());
+            let hid_get_product_str: Option<PfnHidDGetProductString> = if !h_hid.is_null() {
+                windows_sys::Win32::System::LibraryLoader::GetProcAddress(
+                    h_hid,
+                    b"HidD_GetProductString\0".as_ptr(),
+                )
+                .map(|pfn| std::mem::transmute(pfn))
+            } else {
+                None
+            };
+
             if GetRawInputDeviceList(std::ptr::null_mut(), &mut num_devices, list_item_size) != u32::MAX
                 && num_devices > 0
             {
@@ -2052,6 +2114,8 @@ fn get_connected_gamepads() -> Vec<String> {
                                 if page == 1 && (usage == 4 || usage == 5 || usage == 8) {
                                     let mut name_size: u32 = 0;
                                     let mut is_xinput = false;
+                                    let mut raw_device_path_w: Vec<u16> = Vec::new();
+                                    let mut upper_path = String::new();
                                     GetRawInputDeviceInfoW(
                                         dev.h_device,
                                         0x20000007, // RIDI_DEVICENAME
@@ -2068,17 +2132,62 @@ fn get_connected_gamepads() -> Vec<String> {
                                             &mut name_size,
                                         ) != u32::MAX
                                         {
-                                            let path_str = String::from_utf16_lossy(&name_buf);
-                                            let upper = path_str.to_uppercase();
-                                            if upper.contains("&IG_") || info.hid.dw_vendor_id == 0x045E {
+                                            let nul_end = name_buf.iter().position(|&c| c == 0).unwrap_or(name_buf.len());
+                                            let path_str = String::from_utf16_lossy(&name_buf[..nul_end]);
+                                            upper_path = path_str.to_uppercase();
+                                            raw_device_path_w = name_buf;
+                                            if !raw_device_path_w.ends_with(&[0]) {
+                                                raw_device_path_w.push(0);
+                                            }
+                                            if upper_path.contains("&IG_") || info.hid.dw_vendor_id == 0x045E {
                                                 is_xinput = true;
                                                 xinput_raw_count += 1;
                                             }
                                         }
                                     }
 
-                                    let vid = info.hid.dw_vendor_id;
-                                    let pid = info.hid.dw_product_id;
+                                    let mut vid = info.hid.dw_vendor_id;
+                                    let mut pid = info.hid.dw_product_id;
+                                    if vid == 0 && !upper_path.is_empty() {
+                                        if let Some(parsed_vid) = extract_hex_id(&upper_path, &["VID_", "VID&"]) {
+                                            vid = parsed_vid;
+                                        }
+                                    }
+                                    if pid == 0 && !upper_path.is_empty() {
+                                        if let Some(parsed_pid) = extract_hex_id(&upper_path, &["PID_", "PID&"]) {
+                                            pid = parsed_pid;
+                                        }
+                                    }
+
+                                    let mut hid_product_name: Option<String> = None;
+                                    if let (Some(get_prod), false) = (hid_get_product_str, raw_device_path_w.is_empty()) {
+                                        let handle = CreateFileW(
+                                            raw_device_path_w.as_ptr(),
+                                            0,
+                                            0x00000001 | 0x00000002, // FILE_SHARE_READ | FILE_SHARE_WRITE
+                                            std::ptr::null(),
+                                            3, // OPEN_EXISTING
+                                            0,
+                                            std::ptr::null_mut(),
+                                        );
+                                        if handle != (-1isize) as *mut c_void && !handle.is_null() {
+                                            let mut prod_buf = [0u16; 128];
+                                            if get_prod(
+                                                handle,
+                                                prod_buf.as_mut_ptr() as *mut c_void,
+                                                (prod_buf.len() * 2) as u32,
+                                            ) != 0
+                                            {
+                                                let end = prod_buf.iter().position(|&c| c == 0).unwrap_or(prod_buf.len());
+                                                let s = String::from_utf16_lossy(&prod_buf[..end]).trim().to_string();
+                                                if !s.is_empty() {
+                                                    hid_product_name = Some(s);
+                                                }
+                                            }
+                                            CloseHandle(handle);
+                                        }
+                                    }
+
                                     let name = match vid {
                                         0x3537 => match pid {
                                             0x1040 => "GameSir T4 Nova Lite".to_string(),
@@ -2131,7 +2240,9 @@ fn get_connected_gamepads() -> Vec<String> {
                                         0x20BC => "EasySMX Controller".to_string(),
                                         0x28DE => "Steam Controller".to_string(),
                                         _ => {
-                                            if is_xinput {
+                                            if let Some(prod) = hid_product_name {
+                                                prod
+                                            } else if is_xinput {
                                                 "Xbox Controller".to_string()
                                             } else if usage == 5 {
                                                 "Wireless / USB Controller".to_string()
@@ -2148,6 +2259,10 @@ fn get_connected_gamepads() -> Vec<String> {
                         }
                     }
                 }
+            }
+
+            if !h_hid.is_null() {
+                windows_sys::Win32::Foundation::FreeLibrary(h_hid);
             }
 
             // Also check XInput controllers (ports 0..3)
@@ -2209,6 +2324,21 @@ fn get_connected_gamepads() -> Vec<String> {
         if gamepads.iter().any(|g| g != "Wireless / USB Controller" && g != "Joystick Controller") {
             gamepads.retain(|g| g != "Wireless / USB Controller" && g != "Joystick Controller");
         }
+        // 5. Prioritize specifically identified physical controllers ahead of generic entries
+        //    (e.g. keep Sony DualShock/DualSense ahead of virtual XInput "Xbox Controller")
+        gamepads.sort_by_key(|name| {
+            if matches!(
+                name.as_str(),
+                "Xbox Controller"
+                    | "PlayStation Controller"
+                    | "Wireless / USB Controller"
+                    | "Joystick Controller"
+            ) {
+                1u8
+            } else {
+                0u8
+            }
+        });
     }
 
     gamepads

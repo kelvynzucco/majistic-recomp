@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
     [ValidatePattern('^\d{3,5}x\d{3,5}$')][string]$WindowSize = '1280x720',
-    $Fullscreen = $false,
+    $Fullscreen = $true,
     $VSync = $true,
     [ValidateRange(1,3)][int]$RenderScale = 1,
     [ValidateRange(1,4)][int]$ShadowScale = 1,
@@ -20,7 +20,7 @@ param(
     [ValidateSet('Default','D3D12','ROV','RTV','Vulkan','Vulkan_FSI','Vulkan_FBO')][string]$RenderingPath = 'Default',
     [ValidateSet('Controller','KeyboardMouse')][string]$InputMode = 'Controller',
     $HdButtonPrompts = $true,
-    [ValidateSet('xbox','playstation','auto')][string]$GamepadPromptStyle = 'xbox',
+    [ValidateSet('xbox','playstation','auto')][string]$GamepadPromptStyle = 'auto',
     [ValidateRange(0.01,10)][double]$MouseSensitivity = 1.0,
     $RecordPerformance = $true,
     $IncludeHardware = $false,
@@ -125,6 +125,10 @@ if (Test-Path $xexPath) {
 Write-Output "Detected target game edition: $editionName ($editionSuffix)"
 
 $binDir = Join-Path $GameDataRoot 'bin'
+$bundledBinDir = Join-Path $projectRoot 'game-data\bin'
+if (-not (Test-Path (Join-Path $binDir "majin-$editionSuffix.exe")) -and -not (Test-Path (Join-Path $binDir 'majin.exe')) -and (Test-Path $bundledBinDir)) {
+    $binDir = $bundledBinDir
+}
 $targetExe = Join-Path $binDir 'majin.exe'
 $editionExe = Join-Path $binDir "majin-$editionSuffix.exe"
 $buildPal = Join-Path $projectRoot ('prototype\out\build\win-amd64-' + $Configuration.ToLower())
@@ -407,11 +411,23 @@ if (-not $ShaderPrebuildOnly) {
     $texturePackRoot = Join-Path $projectRoot 'texture-packs'
     if (Test-Path -LiteralPath $texturePackRoot) {
         $isHdPrompts = ConvertTo-Bool $HdButtonPrompts
+        $effectivePromptStyle = $GamepadPromptStyle.ToLowerInvariant()
+        if ($effectivePromptStyle -eq 'auto') {
+            $effectivePromptStyle = 'xbox'
+            try {
+                $sonyHid = Get-PnpDevice -Class HIDClass -Status OK -ErrorAction SilentlyContinue |
+                    Where-Object { $_.InstanceId -match 'VID_054C|VID&0002054C' } |
+                    Select-Object -First 1
+                if ($sonyHid) {
+                    $effectivePromptStyle = 'playstation'
+                }
+            } catch {}
+        }
         $resolvedPack = if (-not [string]::IsNullOrWhiteSpace($TexturePacks)) {
             $TexturePacks.Trim()
         } elseif ($InputMode -eq 'KeyboardMouse') {
             'pc_kbm'
-        } elseif ($GamepadPromptStyle -eq 'playstation') {
+        } elseif ($effectivePromptStyle -eq 'playstation') {
             'playstation_hd'
         } else {
             'xbox_hd'
@@ -419,7 +435,7 @@ if (-not $ShaderPrebuildOnly) {
 
         if ($resolvedPack.ToLowerInvariant() -in @('none', 'off', 'original', 'false')) {
             $isHdPrompts = $false
-            $resolvedPack = if ($InputMode -eq 'KeyboardMouse') { 'pc_kbm' } elseif ($GamepadPromptStyle -eq 'playstation') { 'playstation_hd' } else { 'xbox_hd' }
+            $resolvedPack = if ($InputMode -eq 'KeyboardMouse') { 'pc_kbm' } elseif ($effectivePromptStyle -eq 'playstation') { 'playstation_hd' } else { 'xbox_hd' }
         }
 
         $enabledPacks = @(

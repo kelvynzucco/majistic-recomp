@@ -2,8 +2,8 @@
   "format_version": 1,
   "title_id": "4E4D0816",
   "xsh_version": "0x20201219",
-  "shader_count": 257,
-  "total_source_xsh_shaders": 269,
+  "shader_count": 261,
+  "total_source_xsh_shaders": 273,
   "pipeline_list_file": "4E4D0816.fbo.vk.xpl",
   "sources": [
     "system/HexaEngineXbox.knl",
@@ -1241,6 +1241,17 @@
       ]
     },
     {
+      "hash": "3B996B1816B7FC3F",
+      "shader_type": "ps",
+      "dword_count": 591,
+      "byte_length": 2364,
+      "mode": "zlib_exact",
+      "source_file": "KB/package/static.pak",
+      "zlib_offset": 1937028,
+      "zlib_compressed_size": 5358,
+      "uncompressed_offset": 8720
+    },
+    {
       "hash": "3C6B21B2961D3ECD",
       "shader_type": "vs",
       "dword_count": 246,
@@ -2252,6 +2263,103 @@
       "vfetch_patch_hex": "2df85000003935480000000c05f82000400606880000040c05f84000401f3b010000050c03f8300000393e0a0000080c"
     },
     {
+      "hash": "97A031B53BF9BD16",
+      "shader_type": "vs",
+      "dword_count": 195,
+      "byte_length": 780,
+      "mode": "zlib_vfetch_reg_patches",
+      "source_file": "KB/package/static.pak",
+      "zlib_offset": 1937028,
+      "zlib_compressed_size": 5358,
+      "uncompressed_offset": 13492,
+      "patches": [
+        {
+          "offset": 84,
+          "hex": "2d"
+        },
+        {
+          "offset": 89,
+          "hex": "393a"
+        },
+        {
+          "offset": 95,
+          "hex": "06"
+        },
+        {
+          "offset": 98,
+          "hex": "c0"
+        },
+        {
+          "offset": 100,
+          "hex": "4006060a"
+        },
+        {
+          "offset": 106,
+          "hex": "0306"
+        },
+        {
+          "offset": 110,
+          "hex": "90"
+        },
+        {
+          "offset": 112,
+          "hex": "401f3fc1"
+        },
+        {
+          "offset": 118,
+          "hex": "0406"
+        },
+        {
+          "offset": 122,
+          "hex": "00"
+        },
+        {
+          "offset": 124,
+          "hex": "40062fc7"
+        },
+        {
+          "offset": 130,
+          "hex": "050613"
+        },
+        {
+          "offset": 134,
+          "hex": "10"
+        },
+        {
+          "offset": 137,
+          "hex": "101e"
+        },
+        {
+          "offset": 143,
+          "hex": "0403"
+        },
+        {
+          "offset": 146,
+          "hex": "40"
+        },
+        {
+          "offset": 148,
+          "hex": "40101e88"
+        },
+        {
+          "offset": 154,
+          "hex": "010403"
+        },
+        {
+          "offset": 158,
+          "hex": "30"
+        },
+        {
+          "offset": 160,
+          "hex": "40101e88"
+        },
+        {
+          "offset": 166,
+          "hex": "0204"
+        }
+      ]
+    },
+    {
       "hash": "995B87B148449A31",
       "shader_type": "ps",
       "dword_count": 657,
@@ -2543,6 +2651,17 @@
       "zlib_offset": 1788132,
       "zlib_compressed_size": 10872,
       "uncompressed_offset": 21132
+    },
+    {
+      "hash": "A9C2D2B38B18EF0F",
+      "shader_type": "ps",
+      "dword_count": 699,
+      "byte_length": 2796,
+      "mode": "zlib_exact",
+      "source_file": "KB/package/static.pak",
+      "zlib_offset": 1956480,
+      "zlib_compressed_size": 11169,
+      "uncompressed_offset": 24792
     },
     {
       "hash": "A9F6223679A40A66",
@@ -3505,6 +3624,17 @@
       "zlib_offset": 2038688,
       "zlib_compressed_size": 3160,
       "uncompressed_offset": 11408
+    },
+    {
+      "hash": "EAD662937B01A374",
+      "shader_type": "ps",
+      "dword_count": 570,
+      "byte_length": 2280,
+      "mode": "zlib_exact",
+      "source_file": "KB/package/static.pak",
+      "zlib_offset": 1825496,
+      "zlib_compressed_size": 10267,
+      "uncompressed_offset": 9508
     },
     {
       "hash": "ECC77A74225744FC",

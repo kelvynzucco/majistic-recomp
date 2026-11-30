@@ -7,7 +7,7 @@
     Whether to create a compressed .zip archive of the release package.
 #>
 param(
-    [string]$Version = "0.1.5",
+    [string]$Version = "0.1.6",
     [switch]$CreateZip = $true
 )
 
@@ -125,6 +125,7 @@ if (Test-Path $srcTexPacks) {
     $destTexPacks = Join-Path $releaseDir 'texture-packs'
     New-Item -ItemType Directory -Path $destTexPacks -Force | Out-Null
     Copy-Item "$srcTexPacks\*" $destTexPacks -Recurse -Force
+    Get-ChildItem -Path $destTexPacks -Recurse -Filter 'pack-manifest.json' -File -ErrorAction SilentlyContinue | Remove-Item -Force
     Write-Host "[5c/7] Copied HD Button Prompt texture packs (texture-packs/)"
 }
 
@@ -248,12 +249,13 @@ if ($CreateZip) {
                     "- You will need your Xbox 360 game ISO file again after updating to re-extract assets and precompile shaders in Setup Game.`n" +
                     "- Please make sure you have your ISO available before clicking Update Now.`n`n"
                 $releaseHighlights = "What's New in Majistic Recomp v$Version`:`n" +
-                    "- Full-Resolution SSSM Fix (PAL & USA) eliminating character silhouette light halos`n" +
-                    "- Shadow Map Resolution Scaling (1x/2x/4x) with D3D12 & Vulkan parity and configurable depth bias`n" +
-                    "- Save Profiles Manager with multi-profile switching, .savistic import/export, and automatic legacy save migration`n" +
-                    "- Independent Text & Audio language selection with automatic edition/asset language detection`n" +
-                    "- XMA2 multi-stream audio navigation fix resolving title screen BGM cutoffs`n" +
-                    "- Instant Skip Intro Logos bypassing opening logos and fade transitions cleanly"
+                    "- Major Vulkan GPU performance boost: direct GPU-to-GPU color/depth/shadow resolves, dynamic UBOs, TexReq fast-paths, and 4x-to-1x clear aliasing`n" +
+                    "- Graphics Presets (Native / Medium / High / Ultra), Optical Bokeh Depth of Field, Fog & Bloom Intensity sliders, wide-FOV frustum fix, and open-world Draw Distance streaming upgrades`n" +
+                    "- Vulkan Shadow upgrades (PCF filtering, Receiver Plane Bias, Two-Sided casters, cascade snapping, uniform cascade derivatives) + Foliage Alpha Cutout modes and Tepeu Ambient VFX / Tyndall toggles`n" +
+                    "- HD Button Prompts (Kenney.nl CC0) with Xbox HD, PlayStation HD, and PC Keyboard & Mouse packs + real-time hot-swapping in Launcher and In-Game ImGui`n" +
+                    "- Redesigned Launcher UI/UX, step-by-step Setup Game wizard, Save Achievements viewer, Fullscreen default, and automatic PlayStation/Xbox controller & layout detection`n" +
+                    "- Standardized In-Game ImGui Overlay (Rubik + Solar Icons, fullscreen/windowed toggle, live FPS counter, live Render Scale & FPS limit, Start+Select gamepad toggle, full gamepad navigation)`n" +
+                    "- Expanded Clean-Room Vulkan shader precompilation to 396 pipelines (261 recipes, full USA & PAL parity) and native Majistic icon for majin.exe"
                 $latestJson = [ordered]@{
                     version = $Version
                     notes = ($cleanReinstallHeader + $releaseHighlights)

@@ -1,7 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getVersion } from "@tauri-apps/api/app";
 import { check } from "@tauri-apps/plugin-updater";
 import { initCustomSelects, refreshCustomSelect } from "./customSelect.js";
+import pkg from "../package.json";
+
+let currentAppVersion = (pkg?.version || "0.1.6").replace(/^v/, "").trim();
 
 let isDevModeCached = false;
 
@@ -2766,18 +2770,22 @@ function isVersionNewer(remote, current) {
 async function checkForUpdates(isUserClick = false) {
   if (isCheckingUpdates || isDownloadingUpdate) return;
   isCheckingUpdates = true;
-  setUpdateBtnState("checking");
+  if (isUserClick) {
+    setUpdateBtnState("checking");
+  }
   logToBackend(`checkForUpdates: start (userClick=${isUserClick})`);
 
   try {
-    const currentVer = (elements.appVersionBadge?.textContent || "0.1.5").replace(/^v/, "").trim();
+    const currentVer = (currentAppVersion || elements.appVersionBadge?.textContent || "0.1.6")
+      .replace(/^v/, "")
+      .trim();
     let remoteVer = null;
     let releaseData = null;
 
-    // Fast check: query GitHub Releases API directly with 2.5s timeout
+    // Fast check: query GitHub Releases API directly with 5s timeout
     try {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 2500);
+      const timer = setTimeout(() => controller.abort(), 5000);
       const res = await fetch("https://api.github.com/repos/kelvynzucco/majistic-recomp/releases/latest", {
         signal: controller.signal,
         headers: { Accept: "application/vnd.github.v3+json" }
@@ -2796,14 +2804,14 @@ async function checkForUpdates(isUserClick = false) {
     if (!remoteVer) {
       try {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 2000);
+        const timer = setTimeout(() => controller.abort(), 4000);
         const res = await fetch("https://raw.githubusercontent.com/kelvynzucco/majistic-recomp/main/launcher/package.json", {
           signal: controller.signal
         });
         clearTimeout(timer);
         if (res.ok) {
-          const pkg = await res.json();
-          remoteVer = (pkg.version || "").replace(/^v/, "").trim();
+          const remotePkg = await res.json();
+          remoteVer = (remotePkg.version || "").replace(/^v/, "").trim();
         }
       } catch (e) {
         logToBackend(`Raw fallback error: ${e?.message || e}`);
@@ -2818,7 +2826,7 @@ async function checkForUpdates(isUserClick = false) {
       // Attempt Tauri plugin check for native installer hook
       let pluginUpdate = null;
       try {
-        pluginUpdate = await check({ timeout: 2000 });
+        pluginUpdate = await check({ timeout: 8000 });
       } catch {}
 
       currentPendingUpdate = pluginUpdate || {
@@ -2833,19 +2841,23 @@ async function checkForUpdates(isUserClick = false) {
     } else {
       logToBackend(`checkForUpdates: up to date (current: v${currentVer}, remote: v${remoteVer || currentVer})`);
       currentPendingUpdate = null;
-      setUpdateBtnState("up-to-date");
-      setTimeout(() => {
-        if (!currentPendingUpdate) setUpdateBtnState("default");
-      }, 4000);
+      if (isUserClick) {
+        setUpdateBtnState("up-to-date");
+        setTimeout(() => {
+          if (!currentPendingUpdate) setUpdateBtnState("default");
+        }, 4000);
+      }
     }
   } catch (err) {
     logToBackend(`checkForUpdates: error: ${err?.message || err}`);
     console.warn("Update check general error:", err);
     currentPendingUpdate = null;
-    setUpdateBtnState("up-to-date");
-    setTimeout(() => {
-      if (!currentPendingUpdate) setUpdateBtnState("default");
-    }, 4000);
+    if (isUserClick) {
+      setUpdateBtnState("up-to-date");
+      setTimeout(() => {
+        if (!currentPendingUpdate) setUpdateBtnState("default");
+      }, 4000);
+    }
   } finally {
     isCheckingUpdates = false;
   }
@@ -3790,6 +3802,20 @@ async function init() {
   await updateMaximizeIcon();
 
   try {
+    const runtimeVer = await getVersion();
+    if (runtimeVer) {
+      currentAppVersion = String(runtimeVer).replace(/^v/, "").trim();
+    }
+  } catch {}
+  if (elements.appVersionBadge) {
+    elements.appVersionBadge.textContent = `v${currentAppVersion}`;
+  }
+  const cleanDoneVerEl = document.getElementById("cleanUpdateDoneVersion");
+  if (cleanDoneVerEl) {
+    cleanDoneVerEl.textContent = `v${currentAppVersion}`;
+  }
+
+  try {
     const cleanNotice = await invoke("consume_clean_update_notice");
     if (cleanNotice) {
       showCleanUpdateDoneModal(cleanNotice);
@@ -3800,8 +3826,12 @@ async function init() {
 
   logToBackend("init() completed successfully");
 
-  // Note: Automatic silent check for updates on startup was disabled to prevent
-  // idle compositor freezes on AMD GPUs. Updates can be checked manually via "Check for Updates".
+  // Silent deferred update check after startup settles (safe for WebView2 compositor on AMD GPUs)
+  setTimeout(() => {
+    if (!document.hidden && !isGameLaunchSuspended && !isBuildInProgress && !isPrecompiling) {
+      checkForUpdates(false);
+    }
+  }, 2500);
 }
 
 init();

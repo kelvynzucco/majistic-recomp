@@ -74,3 +74,6 @@ ppc_recomp.*.h
 
 # Upstream license text, not a compiled library.
 !LICENSES/dependencies/libmspack/COPYING.LIB
+
+# Local debug manifests for texture packs (contains internal game pak asset names; not read by runtime).
+texture-packs/*/pack-manifest.json

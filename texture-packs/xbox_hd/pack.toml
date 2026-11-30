@@ -1,0 +1,3 @@
+# Majistic Recomp - Xbox HD Button Prompts Pack (Kenney.nl CC0 Input Prompts)
+# Preloads all 128x128 supersampled vector button icons at startup for zero frame hitching.
+preload = true

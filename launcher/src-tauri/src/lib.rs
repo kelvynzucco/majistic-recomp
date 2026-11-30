@@ -44,6 +44,9 @@ fn default_cutscene_speed() -> u32 {
 fn default_input_mode() -> String {
     "Controller".into()
 }
+fn default_gamepad_prompt_style() -> String {
+    "xbox".into()
+}
 
 fn default_game_data_root() -> String {
     "game-data".into()
@@ -374,6 +377,10 @@ pub struct Settings {
     pub cutscene_speed: u32,
     #[serde(default = "default_input_mode")]
     pub input_mode: String,
+    #[serde(rename = "HdButtonPrompts", default = "default_true", deserialize_with = "deserialize_nullable_bool_true")]
+    pub hd_button_prompts: bool,
+    #[serde(rename = "GamepadPromptStyle", default = "default_gamepad_prompt_style")]
+    pub gamepad_prompt_style: String,
     #[serde(default = "default_fov_scale", deserialize_with = "deserialize_nullable_f64")]
     pub mouse_sensitivity: f64,
     #[serde(default = "default_record_performance", deserialize_with = "deserialize_nullable_bool_false")]
@@ -458,6 +465,8 @@ impl Default for Settings {
             skip_cutscenes: false,
             cutscene_speed: 4,
             input_mode: "Controller".into(),
+            hd_button_prompts: true,
+            gamepad_prompt_style: "xbox".into(),
             mouse_sensitivity: 1.0,
             record_performance: false,
             game_data_root: "game-data".into(),
@@ -1531,6 +1540,13 @@ fn launch_game(app_handle: tauri::AppHandle, settings: Settings) -> Result<(), S
         settings.frame_rate_mode,
         "-InputMode".to_string(),
         settings.input_mode,
+        format!("-HdButtonPrompts:${}", settings.hd_button_prompts),
+        "-GamepadPromptStyle".to_string(),
+        if settings.gamepad_prompt_style == "playstation" {
+            "playstation".to_string()
+        } else {
+            "xbox".to_string()
+        },
         "-MouseSensitivity".to_string(),
         settings.mouse_sensitivity.to_string(),
         format!("-SkipIntroLogos:${}", settings.skip_intro_logos),

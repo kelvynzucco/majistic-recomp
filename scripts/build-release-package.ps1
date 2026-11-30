@@ -95,6 +95,9 @@ $destBranding = Join-Path $releaseDir 'branding'
 New-Item -ItemType Directory -Path $destBranding -Force | Out-Null
 Copy-Item (Join-Path $root 'branding\majistic_logo.png') (Join-Path $destBranding 'majistic_logo.png') -Force
 Copy-Item (Join-Path $root 'branding\majistic_icon.png') (Join-Path $destBranding 'majistic_icon.png') -Force
+if (Test-Path (Join-Path $root 'branding\majistic_icon.ico')) {
+    Copy-Item (Join-Path $root 'branding\majistic_icon.ico') (Join-Path $destBranding 'majistic_icon.ico') -Force
+}
 
 $destLicenses = Join-Path $releaseDir 'LICENSES'
 New-Item -ItemType Directory -Path $destLicenses -Force | Out-Null
@@ -115,6 +118,15 @@ New-Item -ItemType Directory -Path $destPrebuild -Force | Out-Null
 Copy-Item $xplManifest (Join-Path $destPrebuild '4E4D0816.fbo.vk.xpl') -Force
 Copy-Item $recipesManifest (Join-Path $destPrebuild 'shader_recipes.json') -Force
 Write-Host "[5b/7] Copied Clean-Room shader prebuild manifest (4E4D0816.fbo.vk.xpl + shader_recipes.json)"
+
+# 5c. Copy built-in HD Button Prompt texture packs (Kenney.nl CC0)
+$srcTexPacks = Join-Path $root 'texture-packs'
+if (Test-Path $srcTexPacks) {
+    $destTexPacks = Join-Path $releaseDir 'texture-packs'
+    New-Item -ItemType Directory -Path $destTexPacks -Force | Out-Null
+    Copy-Item "$srcTexPacks\*" $destTexPacks -Recurse -Force
+    Write-Host "[5c/7] Copied HD Button Prompt texture packs (texture-packs/)"
+}
 
 # 6. Deploy precompiled game binary, runtime DLLs, and game-data template
 $destGameData = Join-Path $releaseDir 'game-data'

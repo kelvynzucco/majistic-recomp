@@ -354,7 +354,32 @@ class MajinApp : public rex::ReXApp {
   HWND title_window_ = nullptr;
   UINT_PTR title_timer_ = 0;
   UINT_PTR gamepad_timer_ = 0;
+  HICON app_icon_big_ = nullptr;
+  HICON app_icon_small_ = nullptr;
   static constexpr wchar_t kTitleOwner[] = L"MajinFK.CaptionOwner";
+
+  void ApplyWindowIcon(HWND hwnd) {
+    if (!hwnd) return;
+    HINSTANCE hinst = GetModuleHandleW(nullptr);
+    if (!app_icon_big_) {
+      app_icon_big_ = static_cast<HICON>(LoadImageW(
+          hinst, MAKEINTRESOURCEW(101), IMAGE_ICON,
+          GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR));
+    }
+    if (!app_icon_small_) {
+      app_icon_small_ = static_cast<HICON>(LoadImageW(
+          hinst, MAKEINTRESOURCEW(101), IMAGE_ICON,
+          GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR));
+    }
+    if (app_icon_big_) {
+      SendMessageW(hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(app_icon_big_));
+      SetClassLongPtrW(hwnd, GCLP_HICON, reinterpret_cast<LONG_PTR>(app_icon_big_));
+    }
+    if (app_icon_small_) {
+      SendMessageW(hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(app_icon_small_));
+      SetClassLongPtrW(hwnd, GCLP_HICONSM, reinterpret_cast<LONG_PTR>(app_icon_small_));
+    }
+  }
 
   void StopTitleTimer() {
     if (title_window_ && IsWindow(title_window_) && GetPropW(title_window_, kTitleOwner) == this) {
@@ -366,6 +391,14 @@ class MajinApp : public rex::ReXApp {
     title_timer_ = 0;
     gamepad_timer_ = 0;
     title_window_ = nullptr;
+    if (app_icon_big_) {
+      DestroyIcon(app_icon_big_);
+      app_icon_big_ = nullptr;
+    }
+    if (app_icon_small_) {
+      DestroyIcon(app_icon_small_);
+      app_icon_small_ = nullptr;
+    }
   }
 
   static void CALLBACK TitleTimer(HWND hwnd, UINT, UINT_PTR timer, DWORD) {
@@ -467,6 +500,7 @@ class MajinApp : public rex::ReXApp {
         return true;
       }
       if (!window()->IsFullscreen()) FitDecoratedWindow(title_window_);
+      ApplyWindowIcon(title_window_);
       if (SetPropW(title_window_, kTitleOwner, this)) {
         // With an HWND, use our explicit ID for callback matching and KillTimer.
         // A zero request ID does not provide a reliable matching return value.

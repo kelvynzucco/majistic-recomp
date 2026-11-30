@@ -683,6 +683,30 @@ bool DetectPlayStationControllerConnected() {
   return false;
 }
 
+void InitLayoutStyleOnce() {
+  if (g_overlay_state.layout_style_initialized) return;
+  const std::string active_pack = rex::cvar::GetFlagByName("texture_packs");
+  if (active_pack == "playstation_hd") {
+    g_overlay_state.use_playstation_layout = true;
+  } else if (active_pack == "xbox_hd") {
+    g_overlay_state.use_playstation_layout = false;
+  } else {
+    g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
+  }
+  g_overlay_state.layout_style_initialized = true;
+}
+
+bool IsHdButtonPromptsEnabled() {
+  return rex::cvar::GetFlagByName("texture_replace") == "true";
+}
+
+void SyncActiveTexturePackFromControls(bool hd_prompts_enabled, bool mnk_enabled, bool use_ps) {
+  const char* pack_name =
+      mnk_enabled ? "pc_kbm" : (use_ps ? "playstation_hd" : "xbox_hd");
+  rex::cvar::SetFlagByName("texture_packs", pack_name);
+  rex::cvar::SetFlagByName("texture_replace", hd_prompts_enabled ? "true" : "false");
+}
+
 void ClampWindowedRect(const ImVec2& vp_pos, const ImVec2& vp_size) {
   const float min_w = std::min(720.0f, std::max(320.0f, vp_size.x - 24.0f));
   const float min_h = std::min(480.0f, std::max(280.0f, vp_size.y - 24.0f));
@@ -971,6 +995,10 @@ bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
   ReplaceJsonField(json, "CasSharpness", cas_buf);
   ReplaceJsonField(json, "FsrReduction", fsr_buf);
   ReplaceJsonField(json, "InputMode", mnk_enabled ? "\"KeyboardMouse\"" : "\"Controller\"");
+  ReplaceJsonField(json, "HdButtonPrompts", IsHdButtonPromptsEnabled() ? "true" : "false");
+  InitLayoutStyleOnce();
+  ReplaceJsonField(json, "GamepadPromptStyle",
+                   g_overlay_state.use_playstation_layout ? "\"playstation\"" : "\"xbox\"");
   ReplaceJsonField(json, "MouseSensitivity", sens_buf);
   ReplaceJsonField(json, "FovScale", fov_buf);
   ReplaceJsonField(json, "DrawDistanceScale", draw_dist_buf);
@@ -1024,10 +1052,7 @@ void InGameMenuDialog::SelectNavItem(NavItem item) {
 void InGameMenuDialog::DrawTopNavBar(bool& resume_requested) {
   const auto& fonts = GetUiFonts();
   const ImTextureID atlas_tex = PromptsAtlasTextureId();
-  if (!g_overlay_state.layout_style_initialized) {
-    g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
-    g_overlay_state.layout_style_initialized = true;
-  }
+  InitLayoutStyleOnce();
   const bool use_ps = g_overlay_state.use_playstation_layout;
 
   constexpr float kNavBarHeight = 48.0f;
@@ -2375,10 +2400,7 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
     }
   };
 
-  if (!g_overlay_state.layout_style_initialized) {
-    g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
-    g_overlay_state.layout_style_initialized = true;
-  }
+  InitLayoutStyleOnce();
 
   const bool use_ps = g_overlay_state.use_playstation_layout;
   const char* card_title =
@@ -2415,10 +2437,12 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
 
         if (draw_style_btn("Xbox##LayoutXbox", !use_ps)) {
           g_overlay_state.use_playstation_layout = false;
+          SyncActiveTexturePackFromControls(IsHdButtonPromptsEnabled(), mnk_enabled, false);
         }
         ImGui::SameLine();
         if (draw_style_btn("PlayStation##LayoutPS", use_ps)) {
           g_overlay_state.use_playstation_layout = true;
+          SyncActiveTexturePackFromControls(IsHdButtonPromptsEnabled(), mnk_enabled, true);
         }
 
         ImGui::PopStyleVar(3);
@@ -2657,6 +2681,7 @@ void InGameMenuDialog::DrawControlsTab() {
 
   auto draw_input_card = [&]() {
     if (BeginCard("CardControlsInput", "INPUT", ICON_SOLAR_GAMEPAD)) {
+      InitLayoutStyleOnce();
       const bool mnk_enabled = rex::cvar::Query<bool>("mnk_mode");
       int input_mode_idx = mnk_enabled ? 1 : 0;
       const char* input_mode_items[] = {"Controller (Gamepad)", "Keyboard & Mouse"};
@@ -2668,7 +2693,10 @@ void InGameMenuDialog::DrawControlsTab() {
       ImGui::SetNextItemWidth(ControlWidth(320.0f));
       if (ImGui::Combo("##InputMode", &input_mode_idx, input_mode_items,
                        IM_ARRAYSIZE(input_mode_items))) {
-        ApplyMajinInputMode(input_mode_idx == 1);
+        const bool next_mnk = (input_mode_idx == 1);
+        ApplyMajinInputMode(next_mnk);
+        SyncActiveTexturePackFromControls(IsHdButtonPromptsEnabled(), next_mnk,
+                                          g_overlay_state.use_playstation_layout);
       }
       DrawHintText(
           "Switches live between Gamepad and Keyboard & Mouse controls. Takes effect immediately "
@@ -2679,6 +2707,32 @@ void InGameMenuDialog::DrawControlsTab() {
       ImGui::Spacing();
 
       const bool active_mnk = rex::cvar::Query<bool>("mnk_mode");
+      bool hd_prompts = IsHdButtonPromptsEnabled();
+      const bool has_pack_root = !rex::cvar::GetFlagByName("texture_pack_root").empty();
+      ImGui::BeginDisabled(!has_pack_root);
+      if (ImGui::Checkbox("HD Button Prompts (Kenney.nl)", &hd_prompts)) {
+        SyncActiveTexturePackFromControls(hd_prompts, active_mnk,
+                                          g_overlay_state.use_playstation_layout);
+      }
+      ImGui::EndDisabled();
+      if (!has_pack_root) {
+        DrawHintText("Texture packs folder not configured for this session.");
+      } else if (hd_prompts) {
+        const char* active_style_label =
+            active_mnk ? "PC (Keyboard & Mouse)"
+                       : (g_overlay_state.use_playstation_layout ? "PlayStation HD" : "Xbox HD");
+        std::string hint = std::string("Active pack: ") + active_style_label +
+                           ". Switches live in-game when toggling or changing Xbox / PlayStation / Keyboard & Mouse.";
+        DrawHintText(hint.c_str());
+      } else {
+        DrawHintText(
+            "Using original Xbox 360 button textures. Enable to switch live to Kenney.nl HD prompts.");
+      }
+
+      ImGui::Spacing();
+      ImGui::Separator();
+      ImGui::Spacing();
+
       ImGui::BeginDisabled(!active_mnk);
       float mouse_sens = static_cast<float>(rex::cvar::Query<double>("mnk_sensitivity"));
       DrawControlLabel("Mouse Sensitivity");

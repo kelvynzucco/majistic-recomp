@@ -77,13 +77,14 @@ set(MAJIN_SOURCES
 )
 
 if(WIN32)
-    add_executable(majin WIN32 ${MAJIN_SOURCES})
+    enable_language(RC)
+    add_executable(majin WIN32 ${MAJIN_SOURCES} "${MAJIN_SHARED_DIR}/majin_icon.rc")
     target_link_libraries(majin PRIVATE winmm)
 else()
     add_executable(majin ${MAJIN_SOURCES})
 endif()
 
-target_include_directories(majin PRIVATE "${MAJIN_SHARED_DIR}")
+target_include_directories(majin PRIVATE "${MAJIN_SHARED_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/../branding")
 rexglue_setup_target(majin GPU_PLUGINS xenos)
 if(TARGET majin_recomp)
     target_include_directories(majin_recomp PRIVATE "${MAJIN_SHARED_DIR}")

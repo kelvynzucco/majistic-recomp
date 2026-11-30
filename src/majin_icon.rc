@@ -1,0 +1,3 @@
+// Majistic Recomp - Win32 executable & taskbar/titlebar icon resource
+// Embedded into majin.exe as resource ID 101 (loaded at runtime via LoadImageW + WM_SETICON).
+101 ICON "majistic_icon.ico"

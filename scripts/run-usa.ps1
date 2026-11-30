@@ -19,6 +19,8 @@ param(
     [ValidateSet('fsr','cas','bilinear')][string]$Upscaler = 'fsr',
     [ValidateSet('Default','D3D12','ROV','RTV','Vulkan','Vulkan_FSI','Vulkan_FBO')][string]$RenderingPath = 'Default',
     [ValidateSet('Controller','KeyboardMouse')][string]$InputMode = 'Controller',
+    $HdButtonPrompts = $true,
+    [ValidateSet('xbox','playstation','auto')][string]$GamepadPromptStyle = 'xbox',
     [ValidateRange(0.01,10)][double]$MouseSensitivity = 1.0,
     $RecordPerformance = $true,
     $IncludeHardware = $false,
@@ -51,6 +53,7 @@ param(
     $DevMode = $false,
     [string]$GameDataRoot = 'game-data',
     [string]$ActiveSaveProfile = 'default',
+    [string]$TexturePacks = '',
     [switch]$ShaderPrebuildOnly,
     [switch]$DisableLogging,
     [switch]$Preview,
@@ -398,6 +401,41 @@ $launchArgs += "--majin_tyndall=$($isTyndall.ToString().ToLowerInvariant())"
 $isAutoCapture = ConvertTo-Bool $AutoCapture
 if ($isAutoCapture) {
     $launchArgs += "--majin_auto_capture=true"
+}
+
+if (-not $ShaderPrebuildOnly) {
+    $texturePackRoot = Join-Path $projectRoot 'texture-packs'
+    if (Test-Path -LiteralPath $texturePackRoot) {
+        $isHdPrompts = ConvertTo-Bool $HdButtonPrompts
+        $resolvedPack = if (-not [string]::IsNullOrWhiteSpace($TexturePacks)) {
+            $TexturePacks.Trim()
+        } elseif ($InputMode -eq 'KeyboardMouse') {
+            'pc_kbm'
+        } elseif ($GamepadPromptStyle -eq 'playstation') {
+            'playstation_hd'
+        } else {
+            'xbox_hd'
+        }
+
+        if ($resolvedPack.ToLowerInvariant() -in @('none', 'off', 'original', 'false')) {
+            $isHdPrompts = $false
+            $resolvedPack = if ($InputMode -eq 'KeyboardMouse') { 'pc_kbm' } elseif ($GamepadPromptStyle -eq 'playstation') { 'playstation_hd' } else { 'xbox_hd' }
+        }
+
+        $enabledPacks = @(
+            $resolvedPack.Split(',') |
+                ForEach-Object { $_.Trim() } |
+                Where-Object { $_ -and (Test-Path -LiteralPath (Join-Path $texturePackRoot $_)) }
+        )
+        # Always configure texture_pack_root + texture_packs so the in-game ImGui menu can toggle HD prompts live!
+        $launchArgs += @(
+            "--texture_replace=$($isHdPrompts.ToString().ToLowerInvariant())",
+            "--texture_pack_root=$texturePackRoot"
+        )
+        if ($enabledPacks.Count -gt 0) {
+            $launchArgs += "--texture_packs=$($enabledPacks -join ',')"
+        }
+    }
 }
 
 if ($ExtraArgs) {

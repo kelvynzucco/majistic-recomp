@@ -188,6 +188,8 @@ const defaultSettings = {
   SkipCutscenes: false,
   CutsceneSpeed: 4,
   InputMode: "Controller",
+  HdButtonPrompts: true,
+  GamepadPromptStyle: "xbox",
   MouseSensitivity: 1.0,
   RecordPerformance: false,
   GameDataRoot: "game-data",
@@ -382,6 +384,8 @@ const elements = {
   presentDither: document.getElementById("presentDither"),
   windowFps: document.getElementById("windowFps"),
   inputMode: document.getElementById("inputMode"),
+  hdButtonPrompts: document.getElementById("hdButtonPrompts"),
+  hdPromptsActiveBadge: document.getElementById("hdPromptsActiveBadge"),
   cutsceneSpeed: document.getElementById("cutsceneSpeed"),
   mouseSensitivityContainer: document.getElementById("mouseSensitivityContainer"),
   mouseSensitivity: document.getElementById("mouseSensitivity"),
@@ -849,6 +853,22 @@ function updateInputModeVisibility() {
         ? "PlayStation Layout"
         : "Xbox Layout";
   }
+  if (elements.hdPromptsActiveBadge) {
+    const hdEnabled = elements.hdButtonPrompts ? elements.hdButtonPrompts.checked : true;
+    if (!hdEnabled) {
+      elements.hdPromptsActiveBadge.textContent = "Original 360";
+      elements.hdPromptsActiveBadge.className =
+        "ui-tag ui-tag-xs bg-slate-800/80 text-slate-400 font-mono shrink-0";
+    } else {
+      elements.hdPromptsActiveBadge.textContent = isKbm
+        ? "PC (K&M)"
+        : isPs
+          ? "PlayStation HD"
+          : "Xbox HD";
+      elements.hdPromptsActiveBadge.className =
+        "ui-tag ui-tag-xs bg-[#6da712]/20 text-[#b5de63] font-mono shrink-0";
+    }
+  }
 }
 
 let lastConnectedGamepadsKey = null;
@@ -1194,6 +1214,13 @@ function populateForm(settings) {
   if (elements.vsync) elements.vsync.checked = settings.VSync ?? true;
   if (elements.presentDither) elements.presentDither.checked = settings.PresentDither ?? false;
   if (elements.windowFps) elements.windowFps.checked = settings.WindowFps ?? false;
+  if (elements.hdButtonPrompts) {
+    elements.hdButtonPrompts.checked = settings.HdButtonPrompts ?? true;
+  }
+  if (settings.GamepadPromptStyle === "playstation" || settings.GamepadPromptStyle === "xbox") {
+    gamepadLayoutStyle = settings.GamepadPromptStyle;
+    gamepadLayoutManuallyChosen = true;
+  }
   updateConnectedGamepads(settings.InputMode || "Controller");
   if (elements.cutsceneSpeed) elements.cutsceneSpeed.value = String(settings.CutsceneSpeed || 4);
   if (elements.mouseSensitivity) {
@@ -1317,6 +1344,8 @@ function readForm() {
     SkipCutscenes: elements.skipCutscenes ? elements.skipCutscenes.checked : false,
     CutsceneSpeed: safeInt(elements.cutsceneSpeed?.value, 4),
     InputMode: elements.inputMode?.value || "Controller",
+    HdButtonPrompts: elements.hdButtonPrompts ? elements.hdButtonPrompts.checked : true,
+    GamepadPromptStyle: gamepadLayoutStyle === "playstation" ? "playstation" : "xbox",
     MouseSensitivity: elements.mouseSensitivity ? safeFloat(elements.mouseSensitivity.value, 1.0) : safeFloat(currentSettings.MouseSensitivity, 1.0),
     RecordPerformance: currentSettings.RecordPerformance ?? false,
     GameDataRoot: elements.gameDataRoot?.value ? elements.gameDataRoot.value.trim() : "game-data",
@@ -2483,15 +2512,27 @@ if (elements.inputMode) {
   });
 }
 
+if (elements.hdButtonPrompts) {
+  elements.hdButtonPrompts.addEventListener("change", () => {
+    updateInputModeVisibility();
+  });
+}
+
 if (elements.btnLayoutXbox) {
-  elements.btnLayoutXbox.addEventListener("click", () => {
+  elements.btnLayoutXbox.addEventListener("click", async () => {
     setGamepadLayoutStyle("xbox", true);
+    const settings = readForm();
+    currentSettings = settings;
+    try { await invoke("save_settings", { settings }); } catch {}
   });
 }
 
 if (elements.btnLayoutPs) {
-  elements.btnLayoutPs.addEventListener("click", () => {
+  elements.btnLayoutPs.addEventListener("click", async () => {
     setGamepadLayoutStyle("playstation", true);
+    const settings = readForm();
+    currentSettings = settings;
+    try { await invoke("save_settings", { settings }); } catch {}
   });
 }
 

@@ -1707,7 +1707,7 @@
                 class="bg-darkCard rounded-xl p-3.5 space-y-3 shadow-sm"
               >
                 <div
-                  class="flex items-center justify-between border-b border-darkBorder/40 pb-2"
+                  class="flex items-center justify-between gap-2 border-b border-darkBorder/40 pb-2"
                 >
                   <h2
                     class="text-sm font-bold tracking-wider text-accent uppercase flex items-center gap-2"
@@ -1726,9 +1726,30 @@
                     </svg>
                     <span id="deviceLayoutTitle">Xbox Layout</span>
                   </h2>
-                  <span class="text-[10px] text-slate-400"
-                    >Input prompts by Kenney.nl (CC0)</span
-                  >
+                  <div class="flex items-center gap-2">
+                    <div
+                      id="gamepadStyleToggle"
+                      class="inline-flex items-center p-0.5 rounded-lg bg-darkBg/80 border border-darkBorder/60"
+                    >
+                      <button
+                        type="button"
+                        id="btnLayoutXbox"
+                        class="px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors bg-[#6da712]/25 text-[#b5de63]"
+                      >
+                        Xbox
+                      </button>
+                      <button
+                        type="button"
+                        id="btnLayoutPs"
+                        class="px-2 py-0.5 rounded-md text-[10px] font-semibold transition-colors text-slate-400 hover:text-slate-200"
+                      >
+                        PlayStation
+                      </button>
+                    </div>
+                    <span class="text-[10px] text-slate-400"
+                      >Kenney.nl (CC0)</span
+                    >
+                  </div>
                 </div>
 
                 <!-- Gamepad / Xbox Series Layout -->
@@ -1922,33 +1943,262 @@
                   </div>
 
                   <!-- System & Overlay Shortcuts -->
-                  <div
-                    class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
-                  >
-                    <div class="flex items-center gap-1.5">
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div
+                      class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
+                    >
                       <img
                         src="/input-prompts/xbox_button_view.svg"
                         alt="View"
                         class="w-5 h-5 shrink-0 select-none"
                       />
                       <span class="text-[11px] text-slate-300"
-                        >Hold: Fast-Forward Cutscenes</span
+                        >Hold: Fast-Forward</span
                       >
                     </div>
-                    <div class="flex items-center gap-1">
+                    <div
+                      class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
+                    >
+                      <div class="flex items-center gap-1 shrink-0">
+                        <img
+                          src="/input-prompts/xbox_button_view.svg"
+                          alt="View"
+                          class="w-5 h-5 shrink-0 select-none"
+                        />
+                        <span class="text-[10px] text-slate-500">+</span>
+                        <img
+                          src="/input-prompts/xbox_button_menu.svg"
+                          alt="Menu"
+                          class="w-5 h-5 shrink-0 select-none"
+                        />
+                      </div>
+                      <span class="text-[11px] text-slate-300"
+                        >Hold: Overlay</span
+                      >
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Gamepad / PlayStation Layout -->
+                <div id="playstationLayoutView" class="hidden space-y-2.5">
+                  <!-- Top PlayStation Controller Schematic -->
+                  <div class="rounded-lg bg-darkControl/50 p-2.5">
+                    <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-center">
+                      <!-- Left Side Inputs -->
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-end gap-1.5">
+                          <span class="text-[11px] text-slate-200 font-medium text-right"
+                            >Crouch</span
+                          >
+                          <img
+                            src="/input-prompts/playstation_trigger_l2.svg"
+                            alt="L2"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5">
+                          <span class="text-[11px] text-slate-200 font-medium text-right"
+                            >Throw Mode</span
+                          >
+                          <img
+                            src="/input-prompts/playstation_trigger_l1.svg"
+                            alt="L1"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5">
+                          <span class="text-[11px] text-slate-200 font-medium text-right"
+                            >Move</span
+                          >
+                          <img
+                            src="/input-prompts/playstation_stick_l.svg"
+                            alt="Left Stick"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                        </div>
+                        <div class="flex items-center justify-end gap-1.5">
+                          <span class="text-[11px] text-slate-200 font-medium text-right"
+                            >Navigate</span
+                          >
+                          <img
+                            src="/input-prompts/playstation_dpad.svg"
+                            alt="D-Pad"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                        </div>
+                      </div>
+
+                      <!-- Center PlayStation Controller Silhouette -->
+                      <div class="flex flex-col items-center justify-center px-1">
+                        <img
+                          src="/input-prompts/controller_playstation4.svg"
+                          alt="PlayStation Controller"
+                          class="w-24 h-24 opacity-90 select-none drop-shadow"
+                        />
+                        <div class="flex items-center gap-2 -mt-1">
+                          <div
+                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70"
+                            title="Map / Fast-Forward Cutscenes"
+                          >
+                            <img
+                              src="/input-prompts/playstation4_button_share.svg"
+                              alt="Share"
+                              class="w-4 h-4 shrink-0 select-none"
+                            />
+                            <span class="text-[10px] text-slate-300">Map</span>
+                          </div>
+                          <div
+                            class="flex items-center gap-1 px-1.5 py-0.5 rounded bg-darkBg/70"
+                            title="In-Game Status / Pause"
+                          >
+                            <img
+                              src="/input-prompts/playstation4_button_options.svg"
+                              alt="Options"
+                              class="w-4 h-4 shrink-0 select-none"
+                            />
+                            <span class="text-[10px] text-slate-300">Pause</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <!-- Right Side Inputs -->
+                      <div class="space-y-1.5">
+                        <div class="flex items-center gap-1.5">
+                          <img
+                            src="/input-prompts/playstation_trigger_r2.svg"
+                            alt="R2"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                          <span class="text-[11px] text-slate-200 font-medium"
+                            >Command Partner</span
+                          >
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <img
+                            src="/input-prompts/playstation_trigger_r1.svg"
+                            alt="R1"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                          <span class="text-[11px] text-slate-200 font-medium"
+                            >Special Ability</span
+                          >
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <img
+                            src="/input-prompts/playstation_stick_r.svg"
+                            alt="Right Stick"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                          <span class="text-[11px] text-slate-200 font-medium"
+                            >Camera</span
+                          >
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                          <img
+                            src="/input-prompts/playstation_button_color_circle.svg"
+                            alt="Hold Circle"
+                            class="w-6 h-6 shrink-0 select-none"
+                          />
+                          <span class="text-[11px] text-slate-200 font-medium"
+                            >Hold: Run / Dash</span
+                          >
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Face Buttons Grid -->
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
+                    >
                       <img
-                        src="/input-prompts/keyboard_f1.svg"
-                        alt="F1"
+                        src="/input-prompts/playstation_button_color_cross.svg"
+                        alt="Cross"
+                        class="w-6 h-6 shrink-0 select-none"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-slate-100 leading-tight">
+                          Jump / Confirm
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
+                    >
+                      <img
+                        src="/input-prompts/playstation_button_color_circle.svg"
+                        alt="Circle"
+                        class="w-6 h-6 shrink-0 select-none"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-slate-100 leading-tight">
+                          Interact / Back
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
+                    >
+                      <img
+                        src="/input-prompts/playstation_button_color_square.svg"
+                        alt="Square"
+                        class="w-6 h-6 shrink-0 select-none"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-slate-100 leading-tight">
+                          Attack
+                        </div>
+                      </div>
+                    </div>
+                    <div
+                      class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-darkControl/60"
+                    >
+                      <img
+                        src="/input-prompts/playstation_button_color_triangle.svg"
+                        alt="Triangle"
+                        class="w-6 h-6 shrink-0 select-none"
+                      />
+                      <div class="min-w-0">
+                        <div class="text-xs font-medium text-slate-100 leading-tight">
+                          Roll / Evade
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- System & Overlay Shortcuts -->
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <div
+                      class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
+                    >
+                      <img
+                        src="/input-prompts/playstation4_button_share.svg"
+                        alt="Share"
                         class="w-5 h-5 shrink-0 select-none"
                       />
-                      <span class="text-[10px] text-slate-500">/</span>
-                      <img
-                        src="/input-prompts/keyboard_escape.svg"
-                        alt="Esc"
-                        class="w-5 h-5 shrink-0 select-none"
-                      />
-                      <span class="text-[11px] text-slate-300 ml-0.5"
-                        >Overlay</span
+                      <span class="text-[11px] text-slate-300"
+                        >Hold: Fast-Forward</span
+                      >
+                    </div>
+                    <div
+                      class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
+                    >
+                      <div class="flex items-center gap-1 shrink-0">
+                        <img
+                          src="/input-prompts/playstation4_button_share.svg"
+                          alt="Share"
+                          class="w-5 h-5 shrink-0 select-none"
+                        />
+                        <span class="text-[10px] text-slate-500">+</span>
+                        <img
+                          src="/input-prompts/playstation4_button_options.svg"
+                          alt="Options"
+                          class="w-5 h-5 shrink-0 select-none"
+                        />
+                      </div>
+                      <span class="text-[11px] text-slate-300"
+                        >Hold: Overlay</span
                       >
                     </div>
                   </div>
@@ -2149,12 +2399,12 @@
                     >
                       Menus &amp; System
                     </div>
-                    <div class="grid grid-cols-3 gap-1.5">
+                    <div class="grid grid-cols-2 gap-1.5">
                       <div
-                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
                       >
-                        <span class="text-[11px] font-medium text-slate-200"
-                          >Map / Skip</span
+                        <span class="text-xs font-medium text-slate-200"
+                          >Map</span
                         >
                         <img
                           src="/input-prompts/keyboard_tab.svg"
@@ -2163,9 +2413,9 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg bg-darkBg/60"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
                       >
-                        <span class="text-[11px] font-medium text-slate-200"
+                        <span class="text-xs font-medium text-slate-200"
                           >Pause</span
                         >
                         <img
@@ -2175,17 +2425,33 @@
                         />
                       </div>
                       <div
-                        class="flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg bg-darkBg/60"
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
                       >
-                        <span class="text-[11px] font-medium text-slate-200"
-                          >Overlay</span
+                        <span class="text-xs font-medium text-slate-200"
+                          >Fast-Forward</span
                         >
-                        <div class="flex items-center gap-0.5 shrink-0">
+                        <div class="flex items-center gap-1 shrink-0">
+                          <span class="text-[9px] text-slate-400">Hold</span>
+                          <img
+                            src="/input-prompts/keyboard_tab.svg"
+                            alt="Tab"
+                            class="w-5 h-5 select-none"
+                          />
+                        </div>
+                      </div>
+                      <div
+                        class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-darkBg/60"
+                      >
+                        <span class="text-xs font-medium text-slate-200"
+                          >In-Game Overlay</span
+                        >
+                        <div class="flex items-center gap-1 shrink-0">
                           <img
                             src="/input-prompts/keyboard_f1.svg"
                             alt="F1"
                             class="w-5 h-5 select-none"
                           />
+                          <span class="text-[10px] text-slate-500">/</span>
                           <img
                             src="/input-prompts/keyboard_escape.svg"
                             alt="Esc"
@@ -2342,7 +2608,7 @@
 <section class="bg-darkCard rounded-xl p-3.5 space-y-2.5 shadow-sm">
 <div class="flex items-center justify-between border-b border-darkBorder/40 pb-2"><h2 class="text-sm font-bold tracking-wider text-accent uppercase flex items-center gap-2"><svg class="w-5 h-5 text-accent shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.14v13.72a1 1 0 0 0 1.5.86l11-6.86a1 1 0 0 0 0-1.72l-11-6.86A1 1 0 0 0 8 5.14Z"/></svg><span>Cutscenes &amp; Intro</span></h2></div>
 <div><label class="block text-xs text-slate-300 mb-1">Cutscene Speed</label><select id="cutsceneSpeed" class="w-full h-[34px] bg-darkControl rounded-lg px-3 text-xs text-slate-200 focus:outline-none"><option value="1">1x (Normal)</option><option value="2">2x</option><option value="4">4x</option><option value="8">8x</option></select></div>
-<div class="p-2.5 rounded-lg bg-darkControl/60 flex items-center justify-between gap-2"><label for="skipCutscenes" class="text-xs text-slate-300 cursor-pointer flex items-center gap-2"><input type="checkbox" id="skipCutscenes" class="rounded-md border-darkBorder bg-darkBg text-accent focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer" /><span>Hold Select / Tab to fast-forward</span></label><span class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono">Beta</span></div>
+<div class="p-2.5 rounded-lg bg-darkControl/60 flex items-center justify-between gap-2"><label for="skipCutscenes" class="text-xs text-slate-300 cursor-pointer flex items-center gap-2"><input type="checkbox" id="skipCutscenes" class="rounded-md border-darkBorder bg-darkBg text-accent focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer" /><span>Hold View / Share / Tab to fast-forward</span></label><span class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono">Beta</span></div>
 <div class="p-2.5 rounded-lg bg-darkControl/60 flex items-center justify-between gap-2"><label for="skipIntroLogos" class="text-xs text-slate-300 cursor-pointer flex items-center gap-2"><input type="checkbox" id="skipIntroLogos" class="rounded-md border-darkBorder bg-darkBg text-accent focus:ring-0 focus:ring-offset-0 w-4 h-4 cursor-pointer" /><span>Skip intro logos</span></label><span class="ui-tag ui-tag-xs bg-rose-950/70 text-rose-300 font-mono">Beta</span></div>
 </section>
 

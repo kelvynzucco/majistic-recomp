@@ -13,6 +13,7 @@
 #include <rex/ui/image_decode.h>
 
 #include <imgui.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <cctype>
@@ -25,6 +26,12 @@
 #include <string>
 #include <utility>
 #include <vector>
+#if defined(_WIN32)
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 REXCVAR_DEFINE_BOOL(majin_dev_mode, false, "Majin/UI",
                     "Enable Developer Mode options in the in-game settings overlay")
@@ -196,20 +203,50 @@ void DrawTabPageHeader(const char* icon, const char* title, const char* subtitle
   ImGui::Dummy(ImVec2(0.0f, 6.0f));
 }
 
+struct CardFrame {
+  ImDrawList* dl = nullptr;
+  ImDrawListSplitter splitter;
+  ImVec2 min_pos = ImVec2(0.0f, 0.0f);
+  float width = 0.0f;
+  float pad_x = 16.0f;
+  float pad_y = 14.0f;
+};
+
+constexpr int kMaxCardDepth = 4;
+CardFrame g_card_stack[kMaxCardDepth];
+int g_card_depth = 0;
+
+// Flat card container using ImDrawListSplitter instead of BeginChild so gamepad
+// D-Pad navigation moves seamlessly across all controls in all cards without
+// ever forcing the player to press A to "enter" a card box.
 bool BeginCard(const char* id, const char* title, const char* icon = nullptr,
                const char* right_caption = nullptr) {
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkCard);
-  ImGui::PushStyleColor(ImGuiCol_Border, kColDarkBorder);
-  ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.0f);
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 14.0f));
+  constexpr float kPadX = 16.0f;
+  constexpr float kPadY = 14.0f;
+  const ImVec2 card_min = ImGui::GetCursorScreenPos();
+  const float card_w = std::max(64.0f, ImGui::GetContentRegionAvail().x);
+  const float inner_w = std::max(32.0f, card_w - kPadX * 2.0f);
 
-  const ImGuiChildFlags flags =
-      ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding;
-  const bool open = ImGui::BeginChild(id, ImVec2(0.0f, 0.0f), flags, ImGuiWindowFlags_NoScrollbar);
-  if (open && title && title[0] != '\0') {
+  CardFrame& cf = g_card_stack[g_card_depth < kMaxCardDepth ? g_card_depth : kMaxCardDepth - 1];
+  ++g_card_depth;
+  cf.dl = ImGui::GetWindowDrawList();
+  cf.min_pos = card_min;
+  cf.width = card_w;
+  cf.pad_x = kPadX;
+  cf.pad_y = kPadY;
+  cf.splitter.Split(cf.dl, 2);
+  cf.splitter.SetCurrentChannel(cf.dl, 1);
+
+  ImGui::PushID(id);
+  ImGui::SetCursorScreenPos(ImVec2(card_min.x, card_min.y + kPadY));
+  ImGui::Indent(kPadX);
+  ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + inner_w);
+  ImGui::BeginGroup();
+
+  if (title && title[0] != '\0') {
     const auto& fonts = GetUiFonts();
-    const float header_start_y = ImGui::GetCursorPosY();
-    const float header_right_x = ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x;
+    const float header_start_y = ImGui::GetCursorScreenPos().y;
+    const float header_right_x = card_min.x + card_w - kPadX;
     PushFontSafe(fonts.semibold);
     const float title_line_h = ImGui::GetTextLineHeight();
     ImGui::PushStyleColor(ImGuiCol_Text, kColSkyAccent);
@@ -224,43 +261,69 @@ bool BeginCard(const char* id, const char* title, const char* icon = nullptr,
     if (right_caption && right_caption[0] != '\0') {
       PushFontSafe(fonts.caption);
       const ImVec2 cap_sz = ImGui::CalcTextSize(right_caption);
-      ImGui::SameLine();
-      const float target_x = header_right_x - cap_sz.x;
-      if (target_x > ImGui::GetCursorPosX() + 8.0f) {
-        ImGui::SetCursorPosX(target_x);
+      const float cap_x = header_right_x - cap_sz.x;
+      if (cap_x > ImGui::GetItemRectMax().x + 8.0f) {
+        cf.dl->AddText(ImVec2(cap_x, header_start_y + (title_line_h - cap_sz.y) * 0.5f),
+                       ImGui::GetColorU32(kColTextMuted), right_caption);
       }
-      ImGui::SetCursorPosY(header_start_y + (title_line_h - cap_sz.y) * 0.5f);
-      ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
-      ImGui::TextUnformatted(right_caption);
-      ImGui::PopStyleColor();
       PopFontSafe(fonts.caption);
     }
 
-    ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.196f, 0.220f, 0.290f, 0.65f));
-    ImGui::Separator();
-    ImGui::PopStyleColor();
-    ImGui::Dummy(ImVec2(0.0f, 4.0f));
+    ImGui::Dummy(ImVec2(inner_w, 4.0f));
+    const float sep_y = ImGui::GetCursorScreenPos().y;
+    cf.dl->AddLine(ImVec2(card_min.x + kPadX, sep_y),
+                   ImVec2(card_min.x + card_w - kPadX, sep_y),
+                   ImGui::GetColorU32(ImVec4(0.196f, 0.220f, 0.290f, 0.65f)), 1.0f);
+    ImGui::Dummy(ImVec2(inner_w, 6.0f));
   }
-  return open;
+  return true;
 }
 
 void EndCard() {
-  ImGui::EndChild();
-  ImGui::PopStyleVar(2);
-  ImGui::PopStyleColor(2);
-  ImGui::Dummy(ImVec2(0.0f, 6.0f));
+  if (g_card_depth <= 0) return;
+  --g_card_depth;
+  CardFrame& cf = g_card_stack[g_card_depth < kMaxCardDepth ? g_card_depth : kMaxCardDepth - 1];
+
+  ImGui::EndGroup();
+  const float content_max_y = ImGui::GetItemRectMax().y;
+  ImGui::PopTextWrapPos();
+  ImGui::Unindent(cf.pad_x);
+  ImGui::PopID();
+
+  const ImVec2 card_max(cf.min_pos.x + cf.width, content_max_y + cf.pad_y);
+  cf.splitter.SetCurrentChannel(cf.dl, 0);
+  cf.dl->AddRectFilled(cf.min_pos, card_max, ImGui::GetColorU32(kColDarkCard), 10.0f);
+  cf.dl->AddRect(cf.min_pos, card_max, ImGui::GetColorU32(kColDarkBorder), 10.0f, 0, 1.0f);
+  cf.splitter.Merge(cf.dl);
+
+  ImGui::SetCursorScreenPos(ImVec2(cf.min_pos.x, card_max.y));
+  ImGui::Dummy(ImVec2(cf.width, 8.0f));
 }
 
 float ControlWidth(float max_width = 400.0f) {
-  return std::min(ImGui::GetContentRegionAvail().x, max_width);
+  const float avail = std::max(64.0f, ImGui::GetContentRegionAvail().x - 16.0f);
+  return std::min(avail, max_width);
 }
 
-bool DrawSidebarItem(const char* id, const char* icon, const char* label, bool active) {
+enum class TopNavAccent {
+  kTab,
+  kSave,
+  kResume,
+  kQuit,
+};
+
+bool DrawTopNavPill(const char* id, const char* icon, const char* label,
+                    bool active, TopNavAccent accent, bool show_icon) {
   const auto& fonts = GetUiFonts();
   PushFontSafe(fonts.semibold);
 
-  const float width = ImGui::GetContentRegionAvail().x;
-  const float height = 42.0f;
+  const float pad_x = show_icon ? 11.0f : 9.0f;
+  const float height = 32.0f;
+  const ImVec2 icon_sz = (show_icon && icon && icon[0] != '\0') ? ImGui::CalcTextSize(icon) : ImVec2(0.0f, 0.0f);
+  const ImVec2 label_sz = ImGui::CalcTextSize(label);
+  const float icon_gap = (icon_sz.x > 0.0f) ? 6.0f : 0.0f;
+  const float width = pad_x * 2.0f + icon_sz.x + icon_gap + label_sz.x;
+
   const ImVec2 pos = ImGui::GetCursorScreenPos();
   const bool pressed = ImGui::InvisibleButton(id, ImVec2(width, height));
   const bool hovered = ImGui::IsItemHovered();
@@ -268,30 +331,95 @@ bool DrawSidebarItem(const char* id, const char* icon, const char* label, bool a
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const ImVec2 p_max(pos.x + width, pos.y + height);
 
-  if (active) {
-    dl->AddRectFilled(pos, p_max, ImGui::GetColorU32(kColMajinTintBg), 10.0f);
-    dl->AddRect(pos, p_max, ImGui::GetColorU32(kColMajinTintBdr), 10.0f, 0, 1.0f);
-    // Crisp left accent bar matching launcher active state
-    dl->AddRectFilled(
-        ImVec2(pos.x + 2.0f, pos.y + 9.0f),
-        ImVec2(pos.x + 5.0f, p_max.y - 9.0f),
-        ImGui::GetColorU32(kColMajinGreen),
-        2.0f);
-  } else if (hovered) {
-    dl->AddRectFilled(pos, p_max, ImGui::GetColorU32(ImVec4(0.137f, 0.153f, 0.204f, 0.78f)), 10.0f);
+  ImVec4 bg_col = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+  ImVec4 bdr_col = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+  ImVec4 txt_col = kColTextMuted;
+  bool draw_bg = false;
+  bool draw_bdr = false;
+
+  switch (accent) {
+    case TopNavAccent::kTab:
+      if (active) {
+        bg_col = kColMajinTintBg;
+        bdr_col = kColMajinTintBdr;
+        txt_col = kColMajinLight;
+        draw_bg = draw_bdr = true;
+      } else if (hovered) {
+        bg_col = ImVec4(0.137f, 0.153f, 0.204f, 0.85f);
+        txt_col = kColTextPrimary;
+        draw_bg = true;
+      }
+      break;
+    case TopNavAccent::kSave:
+      if (active) {
+        bg_col = kColSkyBadgeBg;
+        bdr_col = kColSkyAccent;
+        txt_col = kColSkyAccent;
+        draw_bg = draw_bdr = true;
+      } else if (hovered) {
+        bg_col = ImVec4(0.080f, 0.220f, 0.340f, 0.85f);
+        bdr_col = kColSkyBadgeBdr;
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      } else {
+        bg_col = ImVec4(0.137f, 0.153f, 0.204f, 0.65f);
+        bdr_col = ImVec4(0.196f, 0.220f, 0.290f, 0.65f);
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      }
+      break;
+    case TopNavAccent::kResume:
+      if (active) {
+        bg_col = kColMajinHover;
+        bdr_col = kColMajinLight;
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      } else if (hovered) {
+        bg_col = kColMajinHover;
+        bdr_col = ImVec4(0.50f, 0.76f, 0.10f, 0.85f);
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      } else {
+        bg_col = ImVec4(0.427f, 0.655f, 0.071f, 0.78f);
+        bdr_col = ImVec4(0.50f, 0.76f, 0.10f, 0.65f);
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      }
+      break;
+    case TopNavAccent::kQuit:
+      if (active) {
+        bg_col = kColRoseBtnHov;
+        bdr_col = kColRoseText;
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      } else if (hovered) {
+        bg_col = kColRoseBtnHov;
+        bdr_col = kColRoseBdr;
+        txt_col = kColTextPrimary;
+        draw_bg = draw_bdr = true;
+      } else {
+        bg_col = ImVec4(0.450f, 0.055f, 0.165f, 0.78f);
+        bdr_col = kColRoseBdr;
+        txt_col = kColRoseText;
+        draw_bg = draw_bdr = true;
+      }
+      break;
   }
 
-  const ImVec4 content_col =
-      active ? kColMajinLight : (hovered ? kColTextPrimary : kColTextMuted);
-  const ImU32 col_u32 = ImGui::GetColorU32(content_col);
+  if (draw_bg) {
+    dl->AddRectFilled(pos, p_max, ImGui::GetColorU32(bg_col), 8.0f);
+  }
+  if (draw_bdr) {
+    dl->AddRect(pos, p_max, ImGui::GetColorU32(bdr_col), 8.0f, 0, active ? 1.5f : 1.0f);
+  }
 
-  const ImVec2 icon_sz = ImGui::CalcTextSize(icon);
-  const ImVec2 label_sz = ImGui::CalcTextSize(label);
-  const float icon_y = pos.y + (height - icon_sz.y) * 0.5f;
-  const float label_y = pos.y + (height - label_sz.y) * 0.5f;
-
-  dl->AddText(ImVec2(pos.x + 14.0f, icon_y), col_u32, icon);
-  dl->AddText(ImVec2(pos.x + 42.0f, label_y), col_u32, label);
+  const ImU32 col_u32 = ImGui::GetColorU32(txt_col);
+  float cur_x = pos.x + pad_x;
+  if (icon_sz.x > 0.0f) {
+    dl->AddText(ImVec2(cur_x, pos.y + (height - icon_sz.y) * 0.5f), col_u32, icon);
+    cur_x += icon_sz.x + icon_gap;
+  }
+  dl->AddText(ImVec2(cur_x, pos.y + (height - label_sz.y) * 0.5f), col_u32, label);
 
   PopFontSafe(fonts.semibold);
   return pressed;
@@ -520,9 +648,39 @@ struct OverlayWindowState {
   bool has_windowed_rect = false;
   ImVec2 windowed_pos = ImVec2(0.0f, 0.0f);
   ImVec2 windowed_size = ImVec2(880.0f, 640.0f);
+  bool layout_style_initialized = false;
+  bool use_playstation_layout = false;
 };
 
 OverlayWindowState g_overlay_state;
+
+bool DetectPlayStationControllerConnected() {
+#if defined(_WIN32)
+  UINT count = 0;
+  if (GetRawInputDeviceList(nullptr, &count, sizeof(RAWINPUTDEVICELIST)) != 0 || count == 0) {
+    return false;
+  }
+  std::vector<RAWINPUTDEVICELIST> devices(count);
+  if (GetRawInputDeviceList(devices.data(), &count, sizeof(RAWINPUTDEVICELIST)) == static_cast<UINT>(-1)) {
+    return false;
+  }
+  for (UINT i = 0; i < count; ++i) {
+    if (devices[i].dwType != RIM_TYPEHID) continue;
+    RID_DEVICE_INFO info{};
+    info.cbSize = sizeof(info);
+    UINT info_size = sizeof(info);
+    if (GetRawInputDeviceInfoA(devices[i].hDevice, RIDI_DEVICEINFO, &info, &info_size) ==
+        static_cast<UINT>(-1)) {
+      continue;
+    }
+    if (info.hid.dwVendorId == 0x054C && info.hid.usUsagePage == 0x01 &&
+        (info.hid.usUsage == 0x04 || info.hid.usUsage == 0x05)) {
+      return true;
+    }
+  }
+#endif
+  return false;
+}
 
 void ClampWindowedRect(const ImVec2& vp_pos, const ImVec2& vp_size) {
   const float min_w = std::min(720.0f, std::max(320.0f, vp_size.x - 24.0f));
@@ -851,94 +1009,151 @@ bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
   return true;
 }
 
-void InGameMenuDialog::DrawSidebar() {
-  const auto& fonts = GetUiFonts();
+void InGameMenuDialog::SelectNavItem(NavItem item) {
+  if (active_nav_ != item) {
+    active_nav_ = item;
+    if (static_cast<int>(item) <= static_cast<int>(NavItem::kPreferences)) {
+      last_settings_nav_ = item;
+    }
+    focus_content_pending_ = true;
+  }
+}
 
-  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.094f, 0.106f, 0.141f, 0.55f));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(12.0f, 14.0f));
+void InGameMenuDialog::DrawTopNavBar(bool& resume_requested) {
+  const auto& fonts = GetUiFonts();
+  const ImTextureID atlas_tex = EnsurePromptsAtlasTexture();
+  if (!g_overlay_state.layout_style_initialized) {
+    g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
+    g_overlay_state.layout_style_initialized = true;
+  }
+  const bool use_ps = g_overlay_state.use_playstation_layout;
+
+  constexpr float kNavBarHeight = 48.0f;
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.075f, 0.086f, 0.118f, 0.96f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f, 0.0f));
   ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
 
-  if (ImGui::BeginChild("MajinSidebar", ImVec2(216.0f, 0.0f),
+  if (ImGui::BeginChild("MajinTopNavBar", ImVec2(0.0f, kNavBarHeight),
                         ImGuiChildFlags_AlwaysUseWindowPadding,
-                        ImGuiWindowFlags_NoScrollbar)) {
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 6.0f));
+                        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+                            ImGuiWindowFlags_NoNav)) {
+    const float bar_w = ImGui::GetWindowWidth();
+    const bool show_icons = bar_w >= 1120.0f;
+    const bool compact_labels = bar_w < 960.0f;
+    constexpr float kPillH = 32.0f;
+    constexpr float kBumperSz = 24.0f;
+    const float pill_y = (kNavBarHeight - kPillH) * 0.5f;
+    const float bumper_y = (kNavBarHeight - kBumperSz) * 0.5f;
 
-    if (DrawSidebarItem("##NavGraphics", ICON_SOLAR_MONITOR, "Graphics",
-                        active_tab_ == Tab::kGraphics)) {
-      active_tab_ = Tab::kGraphics;
+    auto draw_bumper = [&](InputPromptIcon icon) {
+      const ImVec2 pos = ImGui::GetCursorScreenPos();
+      ImGui::Dummy(ImVec2(kBumperSz, kBumperSz));
+      if (atlas_tex) {
+        const InputPromptUv uv = GetInputPromptUv(icon);
+        ImGui::GetWindowDrawList()->AddImage(
+            atlas_tex, pos, ImVec2(pos.x + kBumperSz, pos.y + kBumperSz), uv.uv0, uv.uv1);
+      }
+    };
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5.0f, 0.0f));
+
+    // Left bumper hint (LB / L1)
+    ImGui::SetCursorPosY(bumper_y);
+    draw_bumper(use_ps ? InputPromptIcon::kPsL1 : InputPromptIcon::kXboxLB);
+
+    // 6 Settings Tabs
+    struct TabDef {
+      NavItem item;
+      const char* id;
+      const char* icon;
+      const char* full_label;
+      const char* short_label;
+    };
+    const TabDef tabs[] = {
+        {NavItem::kGraphics, "##NavGraphics", ICON_SOLAR_MONITOR, "Graphics", "Graphics"},
+        {NavItem::kShadow, "##NavShadow", ICON_SOLAR_SHADOW, "Shadow", "Shadow"},
+        {NavItem::kAtmosphere, "##NavAtmosphere", ICON_SOLAR_ATMOSPHERE, "Atmosphere", "Atmo"},
+        {NavItem::kControls, "##NavControls", ICON_SOLAR_GAMEPAD, "Controls", "Controls"},
+        {NavItem::kFixes, "##NavFixes", ICON_SOLAR_SHIELD, "Fixes", "Fixes"},
+        {NavItem::kPreferences, "##NavPreferences", ICON_SOLAR_SETTINGS, "Preferences", "Prefs"},
+    };
+    for (const auto& t : tabs) {
+      ImGui::SameLine();
+      ImGui::SetCursorPosY(pill_y);
+      const char* lbl = compact_labels ? t.short_label : t.full_label;
+      if (DrawTopNavPill(t.id, t.icon, lbl, active_nav_ == t.item, TopNavAccent::kTab,
+                         show_icons)) {
+        SelectNavItem(t.item);
+      }
     }
-    if (DrawSidebarItem("##NavShadow", ICON_SOLAR_SHADOW, "Shadow",
-                        active_tab_ == Tab::kShadow)) {
-      active_tab_ = Tab::kShadow;
+
+    // Subtle vertical divider centered between settings tabs and session actions
+    ImGui::SameLine(0.0f, 8.0f);
+    ImGui::SetCursorPosY(pill_y);
+    {
+      const float div_x = ImGui::GetCursorScreenPos().x;
+      const float bar_top_y = ImGui::GetWindowPos().y;
+      constexpr float kDivH = 22.0f;
+      const float div_y0 = bar_top_y + (kNavBarHeight - kDivH) * 0.5f;
+      ImGui::Dummy(ImVec2(1.0f, kPillH));
+      ImGui::GetWindowDrawList()->AddLine(
+          ImVec2(div_x, div_y0),
+          ImVec2(div_x, div_y0 + kDivH),
+          ImGui::GetColorU32(kColDarkBorder),
+          1.0f);
     }
-    if (DrawSidebarItem("##NavAtmosphere", ICON_SOLAR_ATMOSPHERE, "Atmosphere",
-                        active_tab_ == Tab::kAtmosphere)) {
-      active_tab_ = Tab::kAtmosphere;
+
+    // Action pills on the same L/R navigation rail: Save to Config, Resume, Quit Game
+    ImGui::SameLine(0.0f, 8.0f);
+    ImGui::SetCursorPosY(pill_y);
+    if (DrawTopNavPill("##NavSave", ICON_SOLAR_DISKETTE,
+                       compact_labels ? "Save" : "Save to Config",
+                       active_nav_ == NavItem::kSaveConfig, TopNavAccent::kSave, show_icons)) {
+      if (SaveSettingsToLauncherConfig()) {
+        save_status_msg_ = "Settings saved to launcher!";
+        save_status_ok_ = true;
+      } else {
+        save_status_msg_ = "Could not save to config file.";
+        save_status_ok_ = false;
+      }
+      save_status_timer_ = 3.5f;
     }
-    if (DrawSidebarItem("##NavControls", ICON_SOLAR_GAMEPAD, "Controls",
-                        active_tab_ == Tab::kControls)) {
-      active_tab_ = Tab::kControls;
+
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(pill_y);
+    if (DrawTopNavPill("##NavResume", ICON_SOLAR_PLAY, "Resume",
+                       active_nav_ == NavItem::kResume, TopNavAccent::kResume, show_icons)) {
+      resume_requested = true;
     }
-    if (DrawSidebarItem("##NavFixes", ICON_SOLAR_SHIELD, "Fixes & Patches",
-                        active_tab_ == Tab::kFixes)) {
-      active_tab_ = Tab::kFixes;
+
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(pill_y);
+    if (DrawTopNavPill("##NavQuit", ICON_SOLAR_LOGOUT,
+                       compact_labels ? "Quit" : "Quit Game",
+                       active_nav_ == NavItem::kQuitGame, TopNavAccent::kQuit, show_icons)) {
+      SelectNavItem(NavItem::kQuitGame);
     }
-    if (DrawSidebarItem("##NavPreferences", ICON_SOLAR_SETTINGS, "Preferences",
-                        active_tab_ == Tab::kPreferences)) {
-      active_tab_ = Tab::kPreferences;
-    }
+
+    // Right bumper hint (RB / R1)
+    ImGui::SameLine(0.0f, 8.0f);
+    ImGui::SetCursorPosY(bumper_y);
+    draw_bumper(use_ps ? InputPromptIcon::kPsR1 : InputPromptIcon::kXboxRB);
 
     ImGui::PopStyleVar();
 
-    // Bottom session badge inside sidebar
-    const float footer_card_h = 56.0f;
-    const float remaining_h = ImGui::GetContentRegionAvail().y;
-    if (remaining_h > footer_card_h + 12.0f) {
-      ImGui::Dummy(ImVec2(0.0f, remaining_h - footer_card_h - 4.0f));
-      ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.059f, 0.067f, 0.090f, 0.85f));
-      ImGui::PushStyleColor(ImGuiCol_Border, kColDarkBorder);
-      ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
-      ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 8.0f));
-      if (ImGui::BeginChild("SidebarStatus", ImVec2(0.0f, footer_card_h),
-                            ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
-                            ImGuiWindowFlags_NoScrollbar)) {
-        const std::string backend = rex::cvar::GetFlagByName("gpu_backend");
-        const std::string res_scale = rex::cvar::GetFlagByName("resolution_scale");
-        const bool is_vulkan = (backend == "vulkan");
-        const std::string backend_upper = UpperAscii(backend.empty() ? "d3d12" : backend);
-
-        PushFontSafe(fonts.caption);
-        ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
-        ImGui::TextUnformatted("ACTIVE SESSION");
-        ImGui::PopStyleColor();
-
-        ImGui::PushStyleColor(ImGuiCol_Text, is_vulkan ? kColSkyAccent : kColAmberText);
-        ImGui::Text("%s", backend_upper.c_str());
-        ImGui::PopStyleColor();
-        ImGui::SameLine();
-        ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
-        ImGui::Text("|  %sx Scale", res_scale.empty() ? "1" : res_scale.c_str());
-        ImGui::PopStyleColor();
-        PopFontSafe(fonts.caption);
-      }
-      ImGui::EndChild();
-      ImGui::PopStyleVar(2);
-      ImGui::PopStyleColor(2);
-    }
-
-    // Crisp right divider matching launcher `border-r border-darkBorder`
-    const ImVec2 wpos = ImGui::GetWindowPos();
-    const ImVec2 wsz = ImGui::GetWindowSize();
+    // Crisp bottom divider
+    const ImVec2 npos = ImGui::GetWindowPos();
+    const ImVec2 nsz = ImGui::GetWindowSize();
     ImGui::GetWindowDrawList()->AddLine(
-        ImVec2(wpos.x + wsz.x - 1.0f, wpos.y),
-        ImVec2(wpos.x + wsz.x - 1.0f, wpos.y + wsz.y),
+        ImVec2(npos.x, npos.y + nsz.y - 1.0f),
+        ImVec2(npos.x + nsz.x, npos.y + nsz.y - 1.0f),
         ImGui::GetColorU32(kColDarkBorder),
         1.0f);
   }
   ImGui::EndChild();
-
   ImGui::PopStyleVar(2);
   ImGui::PopStyleColor();
+  (void)fonts;
 }
 
 void InGameMenuDialog::OnDraw(ImGuiIO& io) {
@@ -946,6 +1161,24 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
     save_status_timer_ -= io.DeltaTime;
     if (save_status_timer_ <= 0.0f) {
       save_status_msg_.clear();
+    }
+  }
+
+  const bool nav_busy_before =
+      ImGui::IsAnyItemActive() || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+  bool resume_requested = false;
+  bool quit_requested = false;
+
+  // Gamepad LB / RB (L1 / R1) moves across the entire top bar:
+  // Graphics -> Shadow -> Atmosphere -> Controls -> Fixes -> Preferences -> Save -> Resume -> Quit
+  constexpr int kNavCount = static_cast<int>(NavItem::kCount);
+  if (!nav_busy_before && !nav_busy_prev_frame_) {
+    if (ImGui::IsKeyPressed(ImGuiKey_GamepadL1, false)) {
+      SelectNavItem(
+          static_cast<NavItem>((static_cast<int>(active_nav_) + kNavCount - 1) % kNavCount));
+    } else if (ImGui::IsKeyPressed(ImGuiKey_GamepadR1, false)) {
+      SelectNavItem(
+          static_cast<NavItem>((static_cast<int>(active_nav_) + 1) % kNavCount));
     }
   }
 
@@ -990,7 +1223,7 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
       apply_windowed_rect_ = true;
     }
 
-    const float min_w = std::min(720.0f, std::max(320.0f, vp_size.x - 24.0f));
+    const float min_w = std::min(780.0f, std::max(320.0f, vp_size.x - 24.0f));
     const float min_h = std::min(480.0f, std::max(280.0f, vp_size.y - 24.0f));
     const float max_w = std::max(min_w, vp_size.x - 16.0f);
     const float max_h = std::max(min_h, vp_size.y - 16.0f);
@@ -1024,20 +1257,28 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
       g_overlay_state.has_windowed_rect = true;
     }
 
+    // If the outer frame gained focus (e.g. clicking empty header space),
+    // redirect navigation focus right back into the scrollable content list.
+    if (ImGui::IsWindowFocused(ImGuiFocusedFlags_None)) {
+      focus_content_pending_ = true;
+    }
+
     const bool dev_mode = rex::cvar::Query<bool>("majin_dev_mode");
-    constexpr float kHeaderHeight = 56.0f;
-    constexpr float kFooterHeight = 58.0f;
+    constexpr float kHeaderHeight = 46.0f;
     bool toggle_mode_requested = false;
 
     // =========================================================================
-    // TOP HEADER BAR (matching launcher appHeader)
+    // TOP HEADER BAR (brand, session badge, save toast, window controls)
+    // Marked NoNav so gamepad D-Pad never leaves the settings area.
     // =========================================================================
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkCard);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(16.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
     if (ImGui::BeginChild("MajinTopHeader", ImVec2(0.0f, kHeaderHeight),
                           ImGuiChildFlags_AlwaysUseWindowPadding,
-                          ImGuiWindowFlags_NoScrollbar)) {
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
+                              ImGuiWindowFlags_NoNav)) {
       const float title_h = fonts.title ? fonts.title->LegacySize : ImGui::GetTextLineHeight();
       ImGui::SetCursorPosY((kHeaderHeight - title_h) * 0.5f);
 
@@ -1047,20 +1288,47 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
       ImGui::PopStyleColor();
       PopFontSafe(fonts.title);
 
-      ImGui::SameLine(0.0f, 12.0f);
+      ImGui::SameLine(0.0f, 10.0f);
       ImGui::SetCursorPosY((kHeaderHeight - 20.0f) * 0.5f);
       DrawPillBadge("IN-GAME", kColSkyBadgeBg, kColSkyBadgeBdr, kColSkyAccent);
 
       if (dev_mode) {
-        ImGui::SameLine(0.0f, 8.0f);
+        ImGui::SameLine(0.0f, 6.0f);
         ImGui::SetCursorPosY((kHeaderHeight - 20.0f) * 0.5f);
         DrawPillBadge("DEV", kColAmberBg, kColAmberBdr, kColAmberText);
       }
 
+      // Compact active session badge (moved from old sidebar)
+      {
+        const std::string backend = rex::cvar::GetFlagByName("gpu_backend");
+        const std::string res_scale = rex::cvar::GetFlagByName("resolution_scale");
+        const bool is_vulkan = (backend == "vulkan");
+        const std::string session_txt =
+            UpperAscii(backend.empty() ? "d3d12" : backend) + " " +
+            (res_scale.empty() ? "1" : res_scale) + "x";
+        ImGui::SameLine(0.0f, 6.0f);
+        ImGui::SetCursorPosY((kHeaderHeight - 20.0f) * 0.5f);
+        DrawPillBadge(session_txt.c_str(),
+                      ImVec4(0.059f, 0.067f, 0.090f, 0.85f),
+                      kColDarkBorder,
+                      is_vulkan ? kColSkyAccent : kColAmberText);
+      }
+
+      if (!save_status_msg_.empty()) {
+        ImGui::SameLine(0.0f, 12.0f);
+        ImGui::SetCursorPosY((kHeaderHeight - ImGui::GetTextLineHeight()) * 0.5f);
+        PushFontSafe(fonts.caption);
+        ImGui::PushStyleColor(ImGuiCol_Text, save_status_ok_ ? kColMajinLight : kColAmberText);
+        ImGui::TextUnformatted(save_status_msg_.c_str());
+        ImGui::PopStyleColor();
+        PopFontSafe(fonts.caption);
+      }
+
       // Right side: shortcut hint + windowed/fullscreen toggle + close button
-      const char* shortcut_hint = is_fullscreen
-                                      ? "Live Settings  |  Press [F1] or [ESC] to resume"
-                                      : "Drag bar to move  |  [F1] or [ESC] to resume";
+      const char* shortcut_hint =
+          is_fullscreen
+              ? "[F1]/[ESC] or Hold [Start+Select]"
+              : "Drag bar  |  [F1]/[ESC] or Hold [Start+Select]";
       PushFontSafe(fonts.caption);
       const float hint_w = ImGui::CalcTextSize(shortcut_hint).x;
       const float hint_h = ImGui::GetTextLineHeight();
@@ -1068,7 +1336,7 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
 
       constexpr float kHeaderBtnSz = 28.0f;
       constexpr float kHeaderBtnGap = 6.0f;
-      const float right_edge = ImGui::GetWindowWidth() - 16.0f;
+      const float right_edge = ImGui::GetWindowWidth() - 14.0f;
       const float close_btn_x = right_edge - kHeaderBtnSz;
       const float mode_btn_x = close_btn_x - kHeaderBtnGap - kHeaderBtnSz;
       const float hint_x = mode_btn_x - 14.0f - hint_w;
@@ -1094,7 +1362,7 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
 
       ImGui::SetCursorPos(ImVec2(close_btn_x, btn_y));
       if (DrawCloseButton("##HeaderClose", kHeaderBtnSz, &close_btn_hovered)) {
-        if (on_resume_) on_resume_();
+        resume_requested = true;
       }
 
       // Drag header to reposition window in windowed mode; double-click to toggle fullscreen
@@ -1141,146 +1409,98 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
     }
 
     // =========================================================================
-    // MIDDLE WORKSPACE: Vertical Sidebar + Scrollable Content Area
+    // TOP NAVIGATION BAR (L1/LB .. Tabs + Save / Resume / Quit .. R1/RB)
     // =========================================================================
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, 0.0f));
-    const float middle_h = std::max(120.0f, ImGui::GetContentRegionAvail().y - kFooterHeight);
-    if (ImGui::BeginChild("MajinWorkspace", ImVec2(0.0f, middle_h), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse)) {
-      DrawSidebar();
+    DrawTopNavBar(resume_requested);
 
-      ImGui::SameLine(0.0f, 0.0f);
-
-      // Right scrollable content area
-      ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkBg);
-      ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(22.0f, 18.0f));
-      ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-      ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 8.0f));
-      if (ImGui::BeginChild("MajinContentScroll", ImVec2(0.0f, 0.0f),
-                            ImGuiChildFlags_AlwaysUseWindowPadding)) {
-        switch (active_tab_) {
-          case Tab::kGraphics:
-            DrawGraphicsTab();
-            break;
-          case Tab::kShadow:
-            DrawShadowTab();
-            break;
-          case Tab::kAtmosphere:
-            DrawAtmosphereTab();
-            break;
-          case Tab::kControls:
-            DrawControlsTab();
-            break;
-          case Tab::kFixes:
-            DrawFixesTab();
-            break;
-          case Tab::kPreferences:
-            DrawPreferencesTab();
-            break;
-        }
-      }
-      ImGui::EndChild();
-      ImGui::PopStyleVar(3);
-      ImGui::PopStyleColor();
-    }
-    ImGui::EndChild();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleVar();  // ItemSpacing(0, 0)
 
     // =========================================================================
-    // BOTTOM ACTION BAR (matching launcher footer)
+    // MAIN SCROLLABLE CONTENT AREA (Single flat nav scope for free D-Pad nav)
     // =========================================================================
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkCard);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(18.0f, 0.0f));
+    char scroll_id[32];
+    snprintf(scroll_id, sizeof(scroll_id), "MajinTabScroll_%d", static_cast<int>(active_nav_));
+
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, kColDarkBg);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(24.0f, 18.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 0.0f);
-    if (ImGui::BeginChild("MajinFooterBar", ImVec2(0.0f, kFooterHeight),
-                          ImGuiChildFlags_AlwaysUseWindowPadding,
-                          ImGuiWindowFlags_NoScrollbar)) {
-      // Top divider
-      const ImVec2 fpos = ImGui::GetWindowPos();
-      const ImVec2 fsz = ImGui::GetWindowSize();
-      ImGui::GetWindowDrawList()->AddLine(
-          ImVec2(fpos.x, fpos.y),
-          ImVec2(fpos.x + fsz.x, fpos.y),
-          ImGui::GetColorU32(kColDarkBorder),
-          1.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(10.0f, 8.0f));
 
-      constexpr float kBtnH = 34.0f;
-      const float btn_y = (kFooterHeight - kBtnH) * 0.5f;
-      ImGui::SetCursorPosY(btn_y);
+    if (focus_content_pending_) {
+      ImGui::SetNextWindowFocus();
+    }
 
-      PushFontSafe(fonts.semibold);
-      ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
-
-      // Save to Launcher Config button
-      ImGui::PushStyleColor(ImGuiCol_Button, kColDarkControl);
-      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.196f, 0.220f, 0.290f, 1.00f));
-      ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.240f, 0.270f, 0.350f, 1.00f));
-      if (ImGui::Button(ICON_SOLAR_DISKETTE "  Save to Launcher Config", ImVec2(226.0f, kBtnH))) {
-        if (SaveSettingsToLauncherConfig()) {
-          save_status_msg_ = "Settings saved to launcher!";
-          save_status_timer_ = 3.0f;
-        } else {
-          save_status_msg_ = "Could not save to config file.";
-          save_status_timer_ = 3.0f;
+    if (ImGui::BeginChild(scroll_id, ImVec2(0.0f, 0.0f),
+                          ImGuiChildFlags_AlwaysUseWindowPadding)) {
+      if (focus_content_pending_) {
+        ImGui::SetScrollY(0.0f);
+        if (ImGuiContext* ctx = ImGui::GetCurrentContext()) {
+          if (ImGuiWindow* cur_win = ctx->CurrentWindow) {
+            cur_win->NavLastIds[0] = 0;
+            cur_win->NavRectRel[0] = ImRect();
+            ImGui::NavInitWindow(cur_win, true);
+          }
         }
-      }
-      ImGui::PopStyleColor(3);
-
-      if (!save_status_msg_.empty()) {
-        ImGui::SameLine(0.0f, 12.0f);
-        ImGui::SetCursorPosY((kFooterHeight - ImGui::GetTextLineHeight()) * 0.5f);
-        ImGui::PushStyleColor(ImGuiCol_Text, kColMajinLight);
-        ImGui::TextUnformatted(save_status_msg_.c_str());
-        ImGui::PopStyleColor();
+        focus_content_pending_ = false;
       }
 
-      // Right-aligned Resume (Majin Green) & Quit Game (Rose) buttons
-      constexpr float kResumeW = 128.0f;
-      constexpr float kQuitW = 136.0f;
-      constexpr float kGap = 10.0f;
-      const float right_start = ImGui::GetWindowWidth() - 18.0f - (kResumeW + kQuitW + kGap);
-      if (right_start > ImGui::GetCursorPosX() + 8.0f) {
-        ImGui::SetCursorPos(ImVec2(right_start, btn_y));
-      } else {
-        ImGui::SameLine();
-        ImGui::SetCursorPosY(btn_y);
+      switch (active_nav_) {
+        case NavItem::kGraphics:
+          DrawGraphicsTab();
+          break;
+        case NavItem::kShadow:
+          DrawShadowTab();
+          break;
+        case NavItem::kAtmosphere:
+          DrawAtmosphereTab();
+          break;
+        case NavItem::kControls:
+          DrawControlsTab();
+          break;
+        case NavItem::kFixes:
+          DrawFixesTab();
+          break;
+        case NavItem::kPreferences:
+          DrawPreferencesTab();
+          break;
+        case NavItem::kSaveConfig:
+          DrawSaveActionTab();
+          break;
+        case NavItem::kResume:
+          DrawResumeActionTab(resume_requested);
+          break;
+        case NavItem::kQuitGame:
+          DrawQuitActionTab(quit_requested);
+          break;
+        case NavItem::kCount:
+          break;
       }
-
-      // Resume button — Majin green matching launcher LAUNCH GAME CTA
-      ImGui::PushStyleColor(ImGuiCol_Button, kColMajinGreen);
-      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kColMajinHover);
-      ImGui::PushStyleColor(ImGuiCol_ButtonActive, kColMajinActive);
-      ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.50f, 0.76f, 0.10f, 0.80f));
-      if (ImGui::Button(ICON_SOLAR_PLAY "  Resume", ImVec2(kResumeW, kBtnH))) {
-        if (on_resume_) on_resume_();
-      }
-      ImGui::PopStyleColor(4);
-
-      ImGui::SameLine(0.0f, kGap);
-      ImGui::SetCursorPosY(btn_y);
-
-      // Quit button
-      ImGui::PushStyleColor(ImGuiCol_Button, kColRoseBtn);
-      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kColRoseBtnHov);
-      ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.50f, 0.05f, 0.18f, 1.00f));
-      ImGui::PushStyleColor(ImGuiCol_Border, kColRoseBdr);
-      if (ImGui::Button(ICON_SOLAR_LOGOUT "  Quit Game", ImVec2(kQuitW, kBtnH))) {
-        show_quit_confirm_ = true;
-      }
-      ImGui::PopStyleColor(4);
-
-      ImGui::PopStyleVar();
-      PopFontSafe(fonts.semibold);
     }
     ImGui::EndChild();
-    ImGui::PopStyleVar(2);
+    ImGui::PopStyleVar(3);
     ImGui::PopStyleColor();
-
-    DrawQuitConfirmModal();
   }
   ImGui::End();
 
   PopFontSafe(fonts.body);
+
+  const bool nav_busy_after =
+      ImGui::IsAnyItemActive() || ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+  if (!resume_requested && !nav_busy_prev_frame_ && !nav_busy_before && !nav_busy_after &&
+      ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (active_nav_ == NavItem::kQuitGame || active_nav_ == NavItem::kSaveConfig) {
+      SelectNavItem(last_settings_nav_);
+    } else {
+      resume_requested = true;
+    }
+  }
+  nav_busy_prev_frame_ = nav_busy_after;
+
+  if (quit_requested && on_quit_) {
+    on_quit_();
+  } else if (resume_requested && on_resume_) {
+    on_resume_();
+  }
 }
 
 void InGameMenuDialog::DrawGraphicsTab() {
@@ -2078,7 +2298,8 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
                             std::initializer_list<InputPromptIcon> icons,
                             const char* prefix = nullptr,
                             bool icons_on_left = false,
-                            float icon_sz = 27.0f) {
+                            float icon_sz = 27.0f,
+                            const char* icon_sep = nullptr) {
     const float avail_w = ImGui::GetContentRegionAvail().x;
     const float pill_h = 38.0f;
     const ImVec2 pos = ImGui::GetCursorScreenPos();
@@ -2091,23 +2312,52 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
 
     const float pad_x = 10.0f;
     const float icon_gap = 2.0f;
+    const bool has_sep = icon_sep && icon_sep[0] != '\0';
+    float sep_w = 0.0f;
+    float sep_h = 0.0f;
+    if (has_sep) {
+      PushFontSafe(fonts.caption);
+      const ImVec2 ssz = ImGui::CalcTextSize(icon_sep);
+      sep_w = ssz.x + 6.0f;
+      sep_h = ssz.y;
+      PopFontSafe(fonts.caption);
+    }
     const ImVec2 label_sz = ImGui::CalcTextSize(label);
     const float label_y = pos.y + (pill_h - label_sz.y) * 0.5f;
     const float icon_y = pos.y + (pill_h - icon_sz) * 0.5f;
 
-    if (icons_on_left) {
-      float cur_x = pos.x + pad_x;
+    auto draw_icon_sequence = [&](float start_x) -> float {
+      float cur_x = start_x;
+      size_t idx = 0;
       for (InputPromptIcon ic : icons) {
+        if (idx > 0) {
+          if (has_sep) {
+            PushFontSafe(fonts.caption);
+            dl->AddText(ImVec2(cur_x + 3.0f, pos.y + (pill_h - sep_h) * 0.5f),
+                        ImGui::GetColorU32(kColTextMuted), icon_sep);
+            PopFontSafe(fonts.caption);
+            cur_x += sep_w;
+          } else {
+            cur_x += icon_gap;
+          }
+        }
         draw_icon_at(dl, ic, ImVec2(cur_x, icon_y), icon_sz);
-        cur_x += icon_sz + icon_gap;
+        cur_x += icon_sz;
+        ++idx;
       }
-      dl->AddText(ImVec2(cur_x + 5.0f, label_y), ImGui::GetColorU32(kColTextPrimary), label);
+      return cur_x;
+    };
+
+    if (icons_on_left) {
+      const float end_x = draw_icon_sequence(pos.x + pad_x);
+      dl->AddText(ImVec2(end_x + 7.0f, label_y), ImGui::GetColorU32(kColTextPrimary), label);
     } else {
       dl->AddText(ImVec2(pos.x + pad_x, label_y), ImGui::GetColorU32(kColTextPrimary), label);
       const float total_icons_w =
-          icons.size() > 0 ? (static_cast<float>(icons.size()) * icon_sz +
-                              static_cast<float>(icons.size() - 1) * icon_gap)
-                           : 0.0f;
+          icons.size() > 0
+              ? (static_cast<float>(icons.size()) * icon_sz +
+                 static_cast<float>(icons.size() - 1) * (has_sep ? sep_w : icon_gap))
+              : 0.0f;
       float cur_x = p_max.x - pad_x - total_icons_w;
       if (prefix && prefix[0] != '\0') {
         PushFontSafe(fonts.caption);
@@ -2116,27 +2366,110 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
         dl->AddText(ImVec2(cur_x - pref_sz.x - 5.0f, pref_y), ImGui::GetColorU32(kColTextMuted), prefix);
         PopFontSafe(fonts.caption);
       }
-      for (InputPromptIcon ic : icons) {
-        draw_icon_at(dl, ic, ImVec2(cur_x, icon_y), icon_sz);
-        cur_x += icon_sz + icon_gap;
-      }
+      draw_icon_sequence(cur_x);
     }
   };
 
-  const char* card_title = mnk_enabled ? "KEYBOARD & MOUSE LAYOUT" : "XBOX LAYOUT";
+  if (!g_overlay_state.layout_style_initialized) {
+    g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
+    g_overlay_state.layout_style_initialized = true;
+  }
+
+  const bool use_ps = g_overlay_state.use_playstation_layout;
+  const char* card_title =
+      mnk_enabled ? "KEYBOARD & MOUSE LAYOUT"
+                  : (use_ps ? "PLAYSTATION LAYOUT" : "XBOX LAYOUT");
   if (BeginCard("CardControlsLayout", card_title, ICON_SOLAR_GAMEPAD,
                 "Input prompts by Kenney.nl (CC0)")) {
     if (!mnk_enabled) {
-      // Top schematic box: Left inputs | Xbox Series Controller | Right inputs
+      // Compact Xbox / PlayStation prompt style selector
+      {
+        PushFontSafe(fonts.caption);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(10.0f, 4.0f));
+        ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(6.0f, 0.0f));
+
+        auto draw_style_btn = [&](const char* lbl, bool selected) -> bool {
+          if (selected) {
+            ImGui::PushStyleColor(ImGuiCol_Button, kColMajinTintBg);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.427f, 0.655f, 0.071f, 0.30f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.427f, 0.655f, 0.071f, 0.38f));
+            ImGui::PushStyleColor(ImGuiCol_Border, kColMajinTintBdr);
+            ImGui::PushStyleColor(ImGuiCol_Text, kColMajinLight);
+          } else {
+            ImGui::PushStyleColor(ImGuiCol_Button, kColDarkControl);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.180f, 0.205f, 0.270f, 1.00f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.220f, 0.250f, 0.330f, 1.00f));
+            ImGui::PushStyleColor(ImGuiCol_Border, kColDarkBorder);
+            ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+          }
+          const bool clicked = ImGui::Button(lbl);
+          ImGui::PopStyleColor(5);
+          return clicked;
+        };
+
+        if (draw_style_btn("Xbox##LayoutXbox", !use_ps)) {
+          g_overlay_state.use_playstation_layout = false;
+        }
+        ImGui::SameLine();
+        if (draw_style_btn("PlayStation##LayoutPS", use_ps)) {
+          g_overlay_state.use_playstation_layout = true;
+        }
+
+        ImGui::PopStyleVar(3);
+        PopFontSafe(fonts.caption);
+        ImGui::Dummy(ImVec2(0.0f, 4.0f));
+      }
+
+      struct GamepadPromptSet {
+        InputPromptIcon controller;
+        InputPromptIcon face_down;
+        InputPromptIcon face_right;
+        InputPromptIcon face_left;
+        InputPromptIcon face_up;
+        InputPromptIcon lb;
+        InputPromptIcon rb;
+        InputPromptIcon lt;
+        InputPromptIcon rt;
+        InputPromptIcon stick_l;
+        InputPromptIcon stick_r;
+        InputPromptIcon dpad;
+        InputPromptIcon back;
+        InputPromptIcon start;
+      };
+
+      const GamepadPromptSet ps =
+          g_overlay_state.use_playstation_layout
+              ? GamepadPromptSet{
+                    InputPromptIcon::kPsController, InputPromptIcon::kPsCross,
+                    InputPromptIcon::kPsCircle,     InputPromptIcon::kPsSquare,
+                    InputPromptIcon::kPsTriangle,   InputPromptIcon::kPsL1,
+                    InputPromptIcon::kPsR1,         InputPromptIcon::kPsL2,
+                    InputPromptIcon::kPsR2,         InputPromptIcon::kPsStickL,
+                    InputPromptIcon::kPsStickR,     InputPromptIcon::kPsDpad,
+                    InputPromptIcon::kPsShare,      InputPromptIcon::kPsOptions,
+                }
+              : GamepadPromptSet{
+                    InputPromptIcon::kXboxController, InputPromptIcon::kXboxA,
+                    InputPromptIcon::kXboxB,          InputPromptIcon::kXboxX,
+                    InputPromptIcon::kXboxY,          InputPromptIcon::kXboxLB,
+                    InputPromptIcon::kXboxRB,         InputPromptIcon::kXboxLT,
+                    InputPromptIcon::kXboxRT,         InputPromptIcon::kXboxStickL,
+                    InputPromptIcon::kXboxStickR,     InputPromptIcon::kXboxDpad,
+                    InputPromptIcon::kXboxView,       InputPromptIcon::kXboxMenu,
+                };
+
+      // Top schematic box: Left inputs | Controller Silhouette | Right inputs
+      const float card_inner_w = std::max(64.0f, ImGui::GetContentRegionAvail().x - 16.0f);
       ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.137f, 0.153f, 0.204f, 0.45f));
       ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.196f, 0.220f, 0.290f, 0.55f));
       ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 8.0f);
       ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f, 10.0f));
-      if (ImGui::BeginChild("XboxSchematicBox", ImVec2(0.0f, 0.0f),
+      if (ImGui::BeginChild("GamepadSchematicBox", ImVec2(card_inner_w, 0.0f),
                             ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY |
                                 ImGuiChildFlags_AlwaysUseWindowPadding,
-                            ImGuiWindowFlags_NoScrollbar)) {
-        if (ImGui::BeginTable("XboxSchematicTbl", 3, ImGuiTableFlags_SizingStretchProp)) {
+                            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoNav)) {
+        if (ImGui::BeginTable("GamepadSchematicTbl", 3, ImGuiTableFlags_SizingStretchProp)) {
           ImGui::TableSetupColumn("Left", ImGuiTableColumnFlags_WidthStretch, 1.0f);
           ImGui::TableSetupColumn("Center", ImGuiTableColumnFlags_WidthFixed, 144.0f);
           ImGui::TableSetupColumn("Right", ImGuiTableColumnFlags_WidthStretch, 1.0f);
@@ -2144,22 +2477,22 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
 
           // Left column
           ImGui::TableSetColumnIndex(0);
-          draw_prompt_row_right("Crouch", InputPromptIcon::kXboxLT);
-          draw_prompt_row_right("Throw Mode", InputPromptIcon::kXboxLB);
-          draw_prompt_row_right("Move", InputPromptIcon::kXboxStickL);
-          draw_prompt_row_right("Navigate", InputPromptIcon::kXboxDpad);
+          draw_prompt_row_right("Crouch", ps.lt);
+          draw_prompt_row_right("Throw Mode", ps.lb);
+          draw_prompt_row_right("Move", ps.stick_l);
+          draw_prompt_row_right("Navigate", ps.dpad);
 
-          // Center column: Xbox Series silhouette + View / Menu pills
+          // Center column: Controller silhouette + Back/Map & Start/Pause pills
           ImGui::TableSetColumnIndex(1);
           {
             const float col_w = ImGui::GetContentRegionAvail().x;
             constexpr float kCtrlSz = 102.0f;
             const ImVec2 cpos = ImGui::GetCursorScreenPos();
             ImGui::Dummy(ImVec2(col_w, kCtrlSz));
-            draw_icon_at(ImGui::GetWindowDrawList(), InputPromptIcon::kXboxController,
+            draw_icon_at(ImGui::GetWindowDrawList(), ps.controller,
                          ImVec2(cpos.x + (col_w - kCtrlSz) * 0.5f, cpos.y), kCtrlSz);
 
-            // Compact View (Map) & Menu (Pause) strip underneath
+            // Compact Back (Map) & Start (Pause) strip underneath
             const ImVec2 bpos = ImGui::GetCursorScreenPos();
             constexpr float kPillH = 24.0f;
             ImGui::Dummy(ImVec2(col_w, kPillH));
@@ -2179,17 +2512,17 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
               dl->AddText(ImVec2(start_x + kMiniIcon + 4.0f, bpos.y + (kPillH - tsz.y) * 0.5f),
                           ImGui::GetColorU32(kColTextPrimary), txt);
             };
-            draw_mini_pill(bpos.x, InputPromptIcon::kXboxView, "Map");
-            draw_mini_pill(bpos.x + half_w + 6.0f, InputPromptIcon::kXboxMenu, "Pause");
+            draw_mini_pill(bpos.x, ps.back, "Map");
+            draw_mini_pill(bpos.x + half_w + 6.0f, ps.start, "Pause");
             PopFontSafe(fonts.caption);
           }
 
           // Right column
           ImGui::TableSetColumnIndex(2);
-          draw_prompt_row_left(InputPromptIcon::kXboxRT, "Command Partner");
-          draw_prompt_row_left(InputPromptIcon::kXboxRB, "Special Ability");
-          draw_prompt_row_left(InputPromptIcon::kXboxStickR, "Camera");
-          draw_prompt_row_left(InputPromptIcon::kXboxB, "Hold: Run / Dash");
+          draw_prompt_row_left(ps.rt, "Command Partner");
+          draw_prompt_row_left(ps.rb, "Special Ability");
+          draw_prompt_row_left(ps.stick_r, "Camera");
+          draw_prompt_row_left(ps.face_right, "Hold: Run / Dash");
 
           ImGui::EndTable();
         }
@@ -2201,35 +2534,37 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
       ImGui::Dummy(ImVec2(0.0f, 6.0f));
 
       // Face buttons 2x2 grid
-      if (ImGui::BeginTable("XboxFaceBtns", 2, ImGuiTableFlags_SizingStretchSame)) {
+      if (ImGui::BeginTable("GamepadFaceBtns", 2, ImGuiTableFlags_SizingStretchSame,
+                            ImVec2(card_inner_w, 0.0f))) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        draw_pill_item("Jump / Confirm", {InputPromptIcon::kXboxA}, nullptr, true, 27.0f);
+        draw_pill_item("Jump / Confirm", {ps.face_down}, nullptr, true, 27.0f);
         ImGui::TableSetColumnIndex(1);
-        draw_pill_item("Interact / Back", {InputPromptIcon::kXboxB}, nullptr, true, 27.0f);
+        draw_pill_item("Interact / Back", {ps.face_right}, nullptr, true, 27.0f);
 
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        draw_pill_item("Attack", {InputPromptIcon::kXboxX}, nullptr, true, 27.0f);
+        draw_pill_item("Attack", {ps.face_left}, nullptr, true, 27.0f);
         ImGui::TableSetColumnIndex(1);
-        draw_pill_item("Roll / Evade", {InputPromptIcon::kXboxY}, nullptr, true, 27.0f);
+        draw_pill_item("Roll / Evade", {ps.face_up}, nullptr, true, 27.0f);
         ImGui::EndTable();
       }
 
       ImGui::Dummy(ImVec2(0.0f, 4.0f));
 
       // Bottom shortcut strip
-      if (ImGui::BeginTable("XboxShortcuts", 2, ImGuiTableFlags_SizingStretchSame)) {
+      if (ImGui::BeginTable("GamepadShortcuts", 2, ImGuiTableFlags_SizingStretchSame,
+                            ImVec2(card_inner_w, 0.0f))) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        draw_pill_item("Hold: Fast-Forward", {InputPromptIcon::kXboxView}, nullptr, true, 22.0f);
+        draw_pill_item("Hold: Fast-Forward", {ps.back}, nullptr, true, 22.0f);
         ImGui::TableSetColumnIndex(1);
-        draw_pill_item("In-Game Overlay", {InputPromptIcon::kKeyF1, InputPromptIcon::kKeyEscape},
-                       nullptr, false, 22.0f);
+        draw_pill_item("Hold: Overlay", {ps.back, ps.start}, nullptr, true, 22.0f, "+");
         ImGui::EndTable();
       }
     } else {
       // Keyboard & Mouse Layout
+      const float card_inner_w = std::max(64.0f, ImGui::GetContentRegionAvail().x - 16.0f);
       auto draw_section_label = [&](const char* title) {
         PushFontSafe(fonts.caption);
         ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
@@ -2239,7 +2574,8 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
       };
 
       draw_section_label("MOVEMENT & CAMERA");
-      if (ImGui::BeginTable("KbmMoveTbl", 2, ImGuiTableFlags_SizingStretchSame)) {
+      if (ImGui::BeginTable("KbmMoveTbl", 2, ImGuiTableFlags_SizingStretchSame,
+                            ImVec2(card_inner_w, 0.0f))) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         draw_pill_item("Move",
@@ -2259,7 +2595,8 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
 
       ImGui::Dummy(ImVec2(0.0f, 4.0f));
       draw_section_label("COMBAT & PARTNER");
-      if (ImGui::BeginTable("KbmCombatTbl", 2, ImGuiTableFlags_SizingStretchSame)) {
+      if (ImGui::BeginTable("KbmCombatTbl", 2, ImGuiTableFlags_SizingStretchSame,
+                            ImVec2(card_inner_w, 0.0f))) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
         draw_pill_item("Attack", {InputPromptIcon::kMouseLeft}, nullptr, false, 27.0f);
@@ -2288,15 +2625,20 @@ void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
 
       ImGui::Dummy(ImVec2(0.0f, 4.0f));
       draw_section_label("MENUS & SYSTEM");
-      if (ImGui::BeginTable("KbmMenusTbl", 3, ImGuiTableFlags_SizingStretchSame)) {
+      if (ImGui::BeginTable("KbmMenusTbl", 2, ImGuiTableFlags_SizingStretchSame,
+                            ImVec2(card_inner_w, 0.0f))) {
         ImGui::TableNextRow();
         ImGui::TableSetColumnIndex(0);
-        draw_pill_item("Map / Skip", {InputPromptIcon::kKeyTab}, nullptr, false, 22.0f);
+        draw_pill_item("Map", {InputPromptIcon::kKeyTab}, nullptr, false, 22.0f);
         ImGui::TableSetColumnIndex(1);
         draw_pill_item("Pause", {InputPromptIcon::kKeyEnter}, nullptr, false, 22.0f);
-        ImGui::TableSetColumnIndex(2);
-        draw_pill_item("Overlay", {InputPromptIcon::kKeyF1, InputPromptIcon::kKeyEscape}, nullptr,
-                       false, 22.0f);
+
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
+        draw_pill_item("Fast-Forward", {InputPromptIcon::kKeyTab}, "Hold", false, 22.0f);
+        ImGui::TableSetColumnIndex(1);
+        draw_pill_item("In-Game Overlay", {InputPromptIcon::kKeyF1, InputPromptIcon::kKeyEscape},
+                       nullptr, false, 22.0f, "/");
         ImGui::EndTable();
       }
     }
@@ -2429,7 +2771,7 @@ void InGameMenuDialog::DrawPreferencesTab() {
       rex::cvar::SetFlagByName("majin_skip_cutscenes", skip_cutscenes ? "true" : "false");
     }
     DrawExperimentalBadge();
-    DrawHintText("Hold [Select/Back] or [Tab] to speed through cutscenes.");
+    DrawHintText("Hold [View / Share] or [Tab] to fast-forward cutscenes.");
   }
   EndCard();
 
@@ -2496,50 +2838,108 @@ void InGameMenuDialog::DrawPreferencesTab() {
   EndCard();
 }
 
-void InGameMenuDialog::DrawQuitConfirmModal() {
-  if (show_quit_confirm_) {
-    ImGui::OpenPopup("Quit to Desktop?###QuitConfirmModal");
+void InGameMenuDialog::DrawSaveActionTab() {
+  DrawTabPageHeader(ICON_SOLAR_DISKETTE, "Save to Config",
+                    "Write your live in-game settings back to the launcher configuration file.");
+
+  const auto& fonts = GetUiFonts();
+  if (BeginCard("CardActionSave", "LAUNCHER CONFIGURATION", ICON_SOLAR_DISKETTE)) {
+    DrawHintText(
+        "Persists graphics, shadow, atmosphere, controls, fixes, and cutscene preferences to "
+        "private/launcher-usa.json so they are restored automatically next time you launch.");
+    ImGui::Spacing();
+
+    PushFontSafe(fonts.semibold);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
+    ImGui::PushStyleColor(ImGuiCol_Button, kColSkyBadgeBg);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.080f, 0.270f, 0.420f, 0.95f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.110f, 0.340f, 0.520f, 1.00f));
+    ImGui::PushStyleColor(ImGuiCol_Border, kColSkyAccent);
+    ImGui::PushStyleColor(ImGuiCol_Text, kColTextPrimary);
+    if (ImGui::Button(ICON_SOLAR_DISKETTE "  Save to Launcher Config", ImVec2(248.0f, 38.0f))) {
+      if (SaveSettingsToLauncherConfig()) {
+        save_status_msg_ = "Settings saved to launcher!";
+        save_status_ok_ = true;
+      } else {
+        save_status_msg_ = "Could not save to config file.";
+        save_status_ok_ = false;
+      }
+      save_status_timer_ = 4.0f;
+    }
+    ImGui::SetItemDefaultFocus();
+    ImGui::PopStyleColor(5);
+    ImGui::PopStyleVar();
+    PopFontSafe(fonts.semibold);
+
+    if (!save_status_msg_.empty()) {
+      ImGui::Spacing();
+      ImGui::PushStyleColor(ImGuiCol_Text, save_status_ok_ ? kColMajinLight : kColAmberText);
+      ImGui::TextUnformatted(save_status_msg_.c_str());
+      ImGui::PopStyleColor();
+    }
   }
+  EndCard();
+}
 
-  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(20.0f, 18.0f));
-  ImGui::PushStyleColor(ImGuiCol_PopupBg, kColDarkCard);
+void InGameMenuDialog::DrawResumeActionTab(bool& resume_requested) {
+  DrawTabPageHeader(ICON_SOLAR_PLAY, "Resume",
+                    "Close the in-game settings overlay and return directly to gameplay.");
 
-  if (ImGui::BeginPopupModal("Quit to Desktop?###QuitConfirmModal", &show_quit_confirm_,
-                             ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove)) {
-    const auto& fonts = GetUiFonts();
+  const auto& fonts = GetUiFonts();
+  if (BeginCard("CardActionResume", "RETURN TO GAME", ICON_SOLAR_PLAY)) {
+    DrawHintText("All live settings are already active. Press Confirm to close this overlay.");
+    ImGui::Spacing();
+
+    PushFontSafe(fonts.semibold);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
+    ImGui::PushStyleColor(ImGuiCol_Button, kColMajinGreen);
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kColMajinHover);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, kColMajinActive);
+    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.50f, 0.76f, 0.10f, 0.85f));
+    if (ImGui::Button(ICON_SOLAR_PLAY "  Resume Gameplay", ImVec2(220.0f, 38.0f))) {
+      resume_requested = true;
+    }
+    ImGui::SetItemDefaultFocus();
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar();
+    PopFontSafe(fonts.semibold);
+  }
+  EndCard();
+}
+
+void InGameMenuDialog::DrawQuitActionTab(bool& quit_requested) {
+  DrawTabPageHeader(ICON_SOLAR_LOGOUT, "Quit Game",
+                    "Exit Majistic Recomp and close the game window.");
+
+  const auto& fonts = GetUiFonts();
+  if (BeginCard("CardActionQuit", "QUIT TO DESKTOP?", ICON_SOLAR_LOGOUT)) {
     PushFontSafe(fonts.semibold);
     ImGui::TextUnformatted("Are you sure you want to quit the game?");
     PopFontSafe(fonts.semibold);
     DrawHintText("Any unsaved progress since your last checkpoint will be lost.");
     ImGui::Spacing();
-    ImGui::Separator();
-    ImGui::Spacing();
 
     PushFontSafe(fonts.semibold);
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 8.0f);
     ImGui::PushStyleColor(ImGuiCol_Button, kColRoseBtn);
     ImGui::PushStyleColor(ImGuiCol_ButtonHovered, kColRoseBtnHov);
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.50f, 0.05f, 0.18f, 1.00f));
     ImGui::PushStyleColor(ImGuiCol_Border, kColRoseBdr);
-    if (ImGui::Button(ICON_SOLAR_LOGOUT "  Yes, Quit Game", ImVec2(160.0f, 32.0f))) {
-      show_quit_confirm_ = false;
-      ImGui::CloseCurrentPopup();
-      if (on_quit_) on_quit_();
+    if (ImGui::Button(ICON_SOLAR_LOGOUT "  Yes, Quit Game", ImVec2(180.0f, 38.0f))) {
+      quit_requested = true;
     }
-    ImGui::PopStyleColor(3);
+    ImGui::SetItemDefaultFocus();
+    ImGui::PopStyleColor(4);
 
-    ImGui::SameLine(0.0f, 10.0f);
+    ImGui::SameLine(0.0f, 12.0f);
 
-    if (ImGui::Button("Cancel", ImVec2(106.0f, 32.0f))) {
-      show_quit_confirm_ = false;
-      ImGui::CloseCurrentPopup();
+    if (ImGui::Button("Cancel", ImVec2(124.0f, 38.0f))) {
+      SelectNavItem(last_settings_nav_);
     }
+    ImGui::PopStyleVar();
     PopFontSafe(fonts.semibold);
-
-    ImGui::EndPopup();
   }
-
-  ImGui::PopStyleColor();
-  ImGui::PopStyleVar();
+  EndCard();
 }
 
 }  // namespace majin

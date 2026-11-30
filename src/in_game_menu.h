@@ -27,16 +27,21 @@ class InGameMenuDialog : public rex::ui::ImGuiDialog {
   void OnDraw(ImGuiIO& io) override;
 
  private:
-  enum class Tab : int {
+  enum class NavItem : int {
     kGraphics = 0,
     kShadow,
     kAtmosphere,
     kControls,
     kFixes,
     kPreferences,
+    kSaveConfig,
+    kResume,
+    kQuitGame,
+    kCount,
   };
 
-  void DrawSidebar();
+  void SelectNavItem(NavItem item);
+  void DrawTopNavBar(bool& resume_requested);
   void DrawGraphicsTab();
   void DrawShadowTab();
   void DrawAtmosphereTab();
@@ -44,7 +49,9 @@ class InGameMenuDialog : public rex::ui::ImGuiDialog {
   void DrawDeviceLayoutCard(bool mnk_enabled);
   void DrawFixesTab();
   void DrawPreferencesTab();
-  void DrawQuitConfirmModal();
+  void DrawSaveActionTab();
+  void DrawResumeActionTab(bool& resume_requested);
+  void DrawQuitActionTab(bool& quit_requested);
 
   ImTextureID EnsurePromptsAtlasTexture();
   bool SaveSettingsToLauncherConfig();
@@ -56,12 +63,15 @@ class InGameMenuDialog : public rex::ui::ImGuiDialog {
   std::unique_ptr<rex::ui::ImmediateTexture> prompts_atlas_texture_;
   bool prompts_atlas_load_attempted_ = false;
 
-  Tab active_tab_ = Tab::kGraphics;
-  bool show_quit_confirm_ = false;
+  NavItem active_nav_ = NavItem::kGraphics;
+  NavItem last_settings_nav_ = NavItem::kGraphics;
   bool apply_windowed_rect_ = false;
+  bool focus_content_pending_ = true;
+  bool nav_busy_prev_frame_ = false;
   bool dragging_window_ = false;
   ImVec2 drag_offset_ = ImVec2(0.0f, 0.0f);
   std::string save_status_msg_;
+  bool save_status_ok_ = true;
   float save_status_timer_ = 0.0f;
 };
 

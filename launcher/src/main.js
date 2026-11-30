@@ -386,7 +386,11 @@ const elements = {
   mouseSensitivity: document.getElementById("mouseSensitivity"),
   mouseSensitivityVal: document.getElementById("mouseSensitivityVal"),
   deviceLayoutTitle: document.getElementById("deviceLayoutTitle"),
+  gamepadStyleToggle: document.getElementById("gamepadStyleToggle"),
+  btnLayoutXbox: document.getElementById("btnLayoutXbox"),
+  btnLayoutPs: document.getElementById("btnLayoutPs"),
   gamepadLayoutView: document.getElementById("gamepadLayoutView"),
+  playstationLayoutView: document.getElementById("playstationLayoutView"),
   kbmLayoutView: document.getElementById("kbmLayoutView"),
   skipCutscenes: document.getElementById("skipCutscenes"),
   skipIntroLogos: document.getElementById("skipIntroLogos"),
@@ -751,6 +755,33 @@ function updateAllSliderFills() {
   document.querySelectorAll('input[type="range"]').forEach(updateSliderFill);
 }
 
+let gamepadLayoutStyle = "xbox";
+let gamepadLayoutManuallyChosen = false;
+
+function isPlayStationControllerName(name) {
+  return /playstation|dualshock|dualsense|sony/i.test(String(name || ""));
+}
+
+function updateGamepadStyleToggleButtons() {
+  const activeClasses = ["bg-[#6da712]/25", "text-[#b5de63]"];
+  const inactiveClasses = ["text-slate-400", "hover:text-slate-200"];
+  const isPs = gamepadLayoutStyle === "playstation";
+  if (elements.btnLayoutXbox) {
+    activeClasses.forEach((c) => elements.btnLayoutXbox.classList.toggle(c, !isPs));
+    inactiveClasses.forEach((c) => elements.btnLayoutXbox.classList.toggle(c, isPs));
+  }
+  if (elements.btnLayoutPs) {
+    activeClasses.forEach((c) => elements.btnLayoutPs.classList.toggle(c, isPs));
+    inactiveClasses.forEach((c) => elements.btnLayoutPs.classList.toggle(c, !isPs));
+  }
+}
+
+function setGamepadLayoutStyle(style, manual = false) {
+  gamepadLayoutStyle = style === "playstation" ? "playstation" : "xbox";
+  if (manual) gamepadLayoutManuallyChosen = true;
+  updateInputModeVisibility();
+}
+
 function updateInputModeVisibility() {
   if (!elements.inputMode || !elements.mouseSensitivityContainer) return;
   const isKbm = elements.inputMode.value === "KeyboardMouse";
@@ -758,14 +789,34 @@ function updateInputModeVisibility() {
   if (isKbm && elements.mouseSensitivity) {
     updateSliderFill(elements.mouseSensitivity);
   }
-  if (elements.gamepadLayoutView && elements.kbmLayoutView) {
-    elements.gamepadLayoutView.classList.toggle("hidden", isKbm);
+  if (!isKbm && !gamepadLayoutManuallyChosen) {
+    const selectedOpt = elements.inputMode.options[elements.inputMode.selectedIndex];
+    if (selectedOpt) {
+      gamepadLayoutStyle = isPlayStationControllerName(selectedOpt.textContent)
+        ? "playstation"
+        : "xbox";
+    }
+  }
+  const isPs = !isKbm && gamepadLayoutStyle === "playstation";
+  if (elements.gamepadStyleToggle) {
+    elements.gamepadStyleToggle.classList.toggle("hidden", isKbm);
+  }
+  if (elements.gamepadLayoutView) {
+    elements.gamepadLayoutView.classList.toggle("hidden", isKbm || isPs);
+  }
+  if (elements.playstationLayoutView) {
+    elements.playstationLayoutView.classList.toggle("hidden", isKbm || !isPs);
+  }
+  if (elements.kbmLayoutView) {
     elements.kbmLayoutView.classList.toggle("hidden", !isKbm);
   }
+  updateGamepadStyleToggleButtons();
   if (elements.deviceLayoutTitle) {
     elements.deviceLayoutTitle.textContent = isKbm
       ? "Keyboard & Mouse Layout"
-      : "Xbox Layout";
+      : isPs
+        ? "PlayStation Layout"
+        : "Xbox Layout";
   }
 }
 
@@ -2298,7 +2349,20 @@ if (elements.postEffect) {
 
 if (elements.inputMode) {
   elements.inputMode.addEventListener("change", () => {
+    gamepadLayoutManuallyChosen = false;
     updateInputModeVisibility();
+  });
+}
+
+if (elements.btnLayoutXbox) {
+  elements.btnLayoutXbox.addEventListener("click", () => {
+    setGamepadLayoutStyle("xbox", true);
+  });
+}
+
+if (elements.btnLayoutPs) {
+  elements.btnLayoutPs.addEventListener("click", () => {
+    setGamepadLayoutStyle("playstation", true);
   });
 }
 

@@ -6,6 +6,9 @@
 // script-command polling (DEMO_END_CHECK / CHECK_END_MESSAGE), because those are
 // also polled while the player is in control (gameplay dialogue, event cameras).
 
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <algorithm>
 #include <atomic>
@@ -23,7 +26,16 @@
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/audio/audio_driver.h>
+#include <rex/input/input_system.h>
+#include <rex/system/xtypes.h>
+#include <rex/ui/window.h>
 #include <rex/ui/windowed_app_context.h>
+
+namespace {
+std::atomic<rex::input::InputSystem*> s_cutscene_input_system{nullptr};
+std::atomic<rex::ui::Window*> s_cutscene_window{nullptr};
+std::atomic<bool> s_cutscene_menu_open{false};
+}  // namespace
 
 namespace majin {
 rex::ui::WindowedAppContext* g_app_context = nullptr;
@@ -32,13 +44,22 @@ void RequestCleanQuit() {
     g_app_context->RequestDeferredQuit();
   }
 }
+void SetCutsceneInputSystem(rex::input::InputSystem* input_system) {
+  s_cutscene_input_system.store(input_system, std::memory_order_release);
+}
+void SetCutsceneWindow(rex::ui::Window* window) {
+  s_cutscene_window.store(window, std::memory_order_release);
+}
+void SetCutsceneMenuOpen(bool open) {
+  s_cutscene_menu_open.store(open, std::memory_order_release);
+}
 }  // namespace majin
 
 REXCVAR_DEFINE_BOOL(majin_skip_cutscenes, true, "Gameplay",
-    "Allow fast-forwarding in-game cutscenes by holding Select/Back on controller or Tab/Backspace on keyboard");
+    "Allow fast-forwarding in-game cutscenes by holding Select/Back/Share on controller or Tab on keyboard");
 
 REXCVAR_DEFINE_INT32(majin_cutscene_speed, 4, "Gameplay",
-    "In-game cutscene fast-forward speed multiplier (2, 4, 6, 8)");
+    "In-game cutscene fast-forward speed multiplier (1, 2, 4, 6, 8)");
 
 REXCVAR_DEFINE_INT32(majin_cutscene_end_margin, 90, "Gameplay",
     "Cutscene frames before the end of a DEMO where fast-forward is forced back to normal speed");
@@ -82,7 +103,8 @@ float EndMarginFrames() {
 
 float SpeedMultiplier() {
   const int32_t spd = REXCVAR_GET(majin_cutscene_speed);
-  return static_cast<float>(spd < 2 ? 2 : (spd > 16 ? 16 : spd));
+  if (spd <= 1) return 1.0f;
+  return static_cast<float>(spd > 16 ? 16 : spd);
 }
 
 bool Span(uint32_t addr, uint32_t size) {
@@ -144,41 +166,32 @@ std::atomic<bool> s_must_release_button{false};
 
 bool IsBackOrTabHeld() {
   if (!Enabled()) return false;
+  if (s_cutscene_menu_open.load(std::memory_order_acquire)) return false;
 
-  // Keyboard check: Tab key or Backspace
-  if ((GetAsyncKeyState(VK_TAB) & 0x8000) != 0 || (GetAsyncKeyState(VK_BACK) & 0x8000) != 0) {
+  // Keyboard check: Tab key only (requires focused game window and no Alt
+  // modifier so Alt+Tab never triggers cutscene fast-forward).
+  auto* win = s_cutscene_window.load(std::memory_order_acquire);
+  const bool window_focused = !win || win->HasFocus();
+  if (window_focused &&
+      (GetAsyncKeyState(VK_TAB) & 0x8000) != 0 &&
+      (GetAsyncKeyState(VK_MENU) & 0x8000) == 0) {
     return true;
   }
 
-  // Gamepad check: XInput controllers (Back / Select button = 0x0020)
-  static HMODULE xinput = []() -> HMODULE {
-    HMODULE h = LoadLibraryA("xinput1_4.dll");
-    if (!h) h = LoadLibraryA("xinput1_3.dll");
-    if (!h) h = LoadLibraryA("xinput9_1_0.dll");
-    return h;
-  }();
-
-  if (xinput) {
-    typedef DWORD (WINAPI *PFN_XInputGetState)(DWORD dwUserIndex, void* pState);
-    static PFN_XInputGetState pfnGetState = (PFN_XInputGetState)GetProcAddress(xinput, "XInputGetState");
-    if (pfnGetState) {
-      struct {
-        DWORD dwPacketNumber;
-        struct {
-          WORD wButtons;
-          BYTE bLeftTrigger;
-          BYTE bRightTrigger;
-          SHORT sThumbLX;
-          SHORT sThumbLY;
-          SHORT sThumbRX;
-          SHORT sThumbRY;
-        } Gamepad;
-      } state{};
-      for (DWORD i = 0; i < 4; ++i) {
-        if (pfnGetState(i, &state) == 0) {
-          if ((state.Gamepad.wButtons & 0x0020) != 0) {
-            return true;
-          }
+  // Unified gamepad/input check via rex::input::InputSystem (supports SDL3
+  // controllers such as PS4 DualShock 4 Share, PS5 DualSense Create, Switch Pro
+  // Minus, Xbox View/Back, as well as XInput and MnK back bindings).
+  if (auto* input_sys = s_cutscene_input_system.load(std::memory_order_acquire)) {
+    using rex::X_RESULT;
+    for (uint32_t i = 0; i < 4; ++i) {
+      rex::input::X_INPUT_STATE state{};
+      if (input_sys->GetState(i, &state) == X_ERROR_SUCCESS) {
+        const uint16_t buttons = static_cast<uint16_t>(state.gamepad.buttons);
+        // Holding Start + Select toggles the in-game overlay; never engage
+        // cutscene fast-forward while the overlay combo is held.
+        if ((buttons & rex::input::X_INPUT_GAMEPAD_BACK) != 0 &&
+            (buttons & rex::input::X_INPUT_GAMEPAD_START) == 0) {
+          return true;
         }
       }
     }
@@ -190,16 +203,32 @@ bool IsBackOrTabHeld() {
 float UpdateCutsceneTurbo(uint8_t* base) {
   float multiplier = 1.0f;
   float remaining = 0.0f;
-  const bool button_held = IsBackOrTabHeld();
+
+  // Check whether a DEMO cutscene is active before polling InputSystem so we
+  // never touch InputSystem::GetState() during normal gameplay (avoiding any
+  // side effects on MnkInputDriver mouse deltas or digital-tap state).
+  DemoProgress active_demo{};
+  const bool demo_present = ReadDemoPlayer(base, kDemoNodeOffset, active_demo);
+  bool demo_ok = false;
+  if (Enabled()) {
+    demo_ok = DemoAllowsTurbo(base, kDemoNodeOffset, remaining);
+    if (!demo_ok && CameraDemosEnabled()) {
+      demo_ok = DemoAllowsTurbo(base, kDemoCameraNodeOffset, remaining);
+    }
+  }
+
+  const bool need_input_poll =
+      demo_present || demo_ok ||
+      s_turbo_active.load(std::memory_order_relaxed) ||
+      s_must_release_button.load(std::memory_order_relaxed);
+  const bool button_held = need_input_poll ? IsBackOrTabHeld() : false;
 
   static bool s_was_button_held = false;
   if (button_held && !s_was_button_held && Enabled()) {
-    DemoProgress demo{};
-    const bool demo_present = ReadDemoPlayer(base, kDemoNodeOffset, demo);
     if (demo_present) {
 #if defined(MAJIN_ENABLE_DIAGNOSTICS)
       REXLOG_INFO("[Majin Cutscene] button pressed during DEMO (frame {:.1f}/{:.1f}, step {:.2f}, {})",
-                  demo.current, demo.end, demo.step, MAJIN_EDITION_NAME);
+                  active_demo.current, active_demo.end, active_demo.step, MAJIN_EDITION_NAME);
 #endif
     } else {
       REXLOG_DEBUG("[Majin Cutscene] button pressed, but no DEMO active ({})", MAJIN_EDITION_NAME);
@@ -216,10 +245,6 @@ float UpdateCutsceneTurbo(uint8_t* base) {
   }
 
   if (Enabled() && !s_must_release_button.load(std::memory_order_relaxed)) {
-    bool demo_ok = DemoAllowsTurbo(base, kDemoNodeOffset, remaining);
-    if (!demo_ok && CameraDemosEnabled()) {
-      demo_ok = DemoAllowsTurbo(base, kDemoCameraNodeOffset, remaining);
-    }
     // Only engage fast-forward while a DEMO cutscene is running and far from the end
     if (demo_ok && button_held) {
       multiplier = SpeedMultiplier();

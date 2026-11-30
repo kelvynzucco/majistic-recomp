@@ -51,7 +51,7 @@ By translating game logic into native CPU instructions and mapping Xbox 360 Xeno
 - **Clean-room local shader reconstruction & monolithic Vulkan pipeline cache (`.monolithic.vkpc`)**, significantly reducing runtime shader stuttering.
 - **Reverse-engineered graphics subsystem**, featuring custom hooks for post-processing effects (`SysKemumaki`), bokeh/native depth of field, bloom, fog, Tepeu ambient VFX, Tyndall360 sun god-rays, dynamic camera FOV scaling, and waitable-timer presentation pacing (analyzed with [REA](https://github.com/morluto/rea)).
 - **Advanced Vulkan shadow & foliage rendering (PAL & USA):** Eliminates the character silhouette light halo (`SSSM`) while preserving Pre-Z depth, adds configurable shadow map scaling (`1x`/`2x`/`4x`), sub-texel PCF filtering, receiver plane bias, two-sided casters, world-space cascade snapping, and 4-mode foliage alpha cutout.
-- **In-Game ImGui Settings Overlay (`F1` / `Esc`):** Fullscreen or draggable windowed overlay with live hot-reload controls, input blocking while open, live Gamepad ↔ Keyboard & Mouse switching, visual Xbox / Keyboard & Mouse control diagrams (Kenney.nl Input Prompts), and one-click saving back to the launcher config.
+- **In-Game ImGui Settings Overlay (`F1` / `Esc` / Hold `Start + Select`):** Fullscreen or draggable windowed overlay with live hot-reload controls, input blocking while open, full gamepad navigation (`D-Pad` / `Stick` / `LB`/`RB` tabs / `A`/`Cross` / `B`/`Circle`), live Gamepad ↔ Keyboard & Mouse switching, visual Xbox / PlayStation / Keyboard & Mouse control diagrams (Kenney.nl Input Prompts), and one-click saving back to the launcher config.
 - **Synchronized fast-forward & instant boot:** Clean fast-forward for in-game dialogues and cutscenes with dynamic audio frequency scaling, plus instant intro logo bypass straight to the title screen.
 - **Multi-language & independent audio support:** Selectable Text/UI and Voiceover Audio languages independently, with automatic PAL/USA edition and disc asset language detection.
 - **Save Profiles Manager & `.savistic` packages:** Create, switch, duplicate, rename, import, and export isolated save profiles (with achievements and optional launcher settings) under `game-data/runtime/saves/`.
@@ -153,10 +153,11 @@ Majin Recomp/
 | **Throw Mode** | LB | L1 | **F** |
 | **Special Ability** | RB | R1 | **C** |
 | **D-Pad Navigation** | D-Pad | D-Pad | **Arrow Keys** |
-| **In-Game Settings (Overlay)** | F1 / Esc | F1 / Esc | **F1 / Esc** |
+| **In-Game Settings (Overlay)** | Hold View + Menu (or F1 / Esc) | Hold Share + Options (or F1 / Esc) | **F1 / Esc** |
 | **In-Game Status / Pause** | Start / Menu | Options | **Enter** |
-| **Map / Fast-Forward** | Back / View | Share / Touchpad | **Tab** |
-| **Quit Game** | F1 / Esc (via In-Game Overlay) | F1 / Esc (via In-Game Overlay) | **F1 / Esc (via In-Game Overlay)** |
+| **Map** | Back / View | Share | **Tab** |
+| **Fast-Forward Cutscenes** | Hold Back / View | Hold Share | **Hold Tab** |
+| **Quit Game** | Via In-Game Overlay | Via In-Game Overlay | **Via In-Game Overlay** |
 
 ---
 

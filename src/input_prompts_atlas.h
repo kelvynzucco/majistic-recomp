@@ -43,6 +43,20 @@ enum class InputPromptIcon : uint32_t {
   kMouseMove = 30,
   kMouseLeft = 31,
   kMouseRight = 32,
+  kPsController = 33,
+  kPsCross = 34,
+  kPsCircle = 35,
+  kPsSquare = 36,
+  kPsTriangle = 37,
+  kPsL1 = 38,
+  kPsR1 = 39,
+  kPsL2 = 40,
+  kPsR2 = 41,
+  kPsStickL = 42,
+  kPsStickR = 43,
+  kPsDpad = 44,
+  kPsShare = 45,
+  kPsOptions = 46,
   kCount,
 };
 
@@ -51,8 +65,8 @@ struct InputPromptUv {
   ImVec2 uv1;
 };
 
-constexpr uint32_t kInputPromptsAtlasCols = 6;
-constexpr uint32_t kInputPromptsAtlasRows = 6;
+constexpr uint32_t kInputPromptsAtlasCols = 7;
+constexpr uint32_t kInputPromptsAtlasRows = 7;
 
 const uint8_t* GetInputPromptsAtlasPngData();
 size_t GetInputPromptsAtlasPngSize();

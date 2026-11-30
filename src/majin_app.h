@@ -15,8 +15,13 @@
 #include <rex/input/mnk/mnk_input_driver.h>
 #include <rex/perf/counter.h>
 #include <rex/logging.h>
+#include <rex/system/xtypes.h>
 #include <rex/ui/window.h>
+#include <imgui.h>
+#include <algorithm>
 #include <atomic>
+#include <chrono>
+#include <cmath>
 #include <stdexcept>
 #include <string>
 #include <fstream>
@@ -49,12 +54,18 @@ REXCVAR_DEFINE_INT32(majin_harvest_count, 0, "Harvest",
 
 namespace majin {
 extern rex::ui::WindowedAppContext* g_app_context;
+void SetCutsceneInputSystem(rex::input::InputSystem* input_system);
+void SetCutsceneWindow(rex::ui::Window* window);
+void SetCutsceneMenuOpen(bool open);
 }
 
 class MajinApp : public rex::ReXApp {
  public:
   using rex::ReXApp::ReXApp;
   ~MajinApp() override {
+    majin::SetCutsceneInputSystem(nullptr);
+    majin::SetCutsceneWindow(nullptr);
+    majin::SetCutsceneMenuOpen(false);
     majin::g_app_context = nullptr;
 #if defined(_WIN32)
     StopTitleTimer();
@@ -300,9 +311,13 @@ class MajinApp : public rex::ReXApp {
       majin::InstallVulkanHooks(runtime()->graphics_system());
       if (auto* input_sys =
               static_cast<rex::input::InputSystem*>(runtime()->input_system())) {
+        majin::SetCutsceneInputSystem(input_sys);
         input_sys->SetActiveCallback([this]() {
           if (window() && !window()->HasFocus() && !rex::input::PadsWithoutFocus()) {
             return false;
+          }
+          if (ui_gamepad_poll_active_.load(std::memory_order_acquire)) {
+            return true;
           }
           if (ingame_menu_open_.load(std::memory_order_acquire)) {
             return false;
@@ -338,21 +353,29 @@ class MajinApp : public rex::ReXApp {
 #if defined(_WIN32)
   HWND title_window_ = nullptr;
   UINT_PTR title_timer_ = 0;
+  UINT_PTR gamepad_timer_ = 0;
   static constexpr wchar_t kTitleOwner[] = L"MajinFK.CaptionOwner";
 
   void StopTitleTimer() {
     if (title_window_ && IsWindow(title_window_) && GetPropW(title_window_, kTitleOwner) == this) {
       if (title_timer_) KillTimer(title_window_, title_timer_);
+      if (gamepad_timer_) KillTimer(title_window_, gamepad_timer_);
       if (GetPropW(title_window_, kTitleOwner) == this)
         RemovePropW(title_window_, kTitleOwner);
     }
     title_timer_ = 0;
+    gamepad_timer_ = 0;
     title_window_ = nullptr;
   }
 
   static void CALLBACK TitleTimer(HWND hwnd, UINT, UINT_PTR timer, DWORD) {
     auto* self = static_cast<MajinApp*>(GetPropW(hwnd, kTitleOwner));
     if (self && self->title_timer_ == timer) self->RefreshTitle();
+  }
+
+  static void CALLBACK GamepadTimer(HWND hwnd, UINT, UINT_PTR timer, DWORD) {
+    auto* self = static_cast<MajinApp*>(GetPropW(hwnd, kTitleOwner));
+    if (self && self->gamepad_timer_ == timer) self->PollGamepadUI();
   }
 
   void RefreshTitle() {
@@ -403,6 +426,7 @@ class MajinApp : public rex::ReXApp {
 
   bool SetupPresentation() override {
     if (!rex::ReXApp::SetupPresentation()) return false;
+    majin::SetCutsceneWindow(window());
     window()->SetTitle("Majistic Recomp");
     REXLOG_INFO("[Majin window] requested fullscreen={} title_fps={}",
         rex::cvar::GetFlagByName("fullscreen"), rex::cvar::GetFlagByName("majin_window_fps"));
@@ -421,7 +445,10 @@ class MajinApp : public rex::ReXApp {
         constexpr UINT_PTR kCaptionTimerId = 0x4D464B;
         if (SetTimer(title_window_, kCaptionTimerId, 500, TitleTimer))
           title_timer_ = kCaptionTimerId;
-        if (!title_timer_) RemovePropW(title_window_, kTitleOwner);
+        constexpr UINT_PTR kGamepadTimerId = 0x4D464C;
+        if (SetTimer(title_window_, kGamepadTimerId, 16, GamepadTimer))
+          gamepad_timer_ = kGamepadTimerId;
+        if (!title_timer_ && !gamepad_timer_) RemovePropW(title_window_, kTitleOwner);
       }
       RefreshTitle();
     }
@@ -430,6 +457,7 @@ class MajinApp : public rex::ReXApp {
   }
 
   bool OnWindowCloseRequested() override {
+    majin::SetCutsceneWindow(nullptr);
 #if defined(_WIN32)
     StopTitleTimer();
 #endif
@@ -439,7 +467,259 @@ class MajinApp : public rex::ReXApp {
   rex::ui::ImGuiDrawer* imgui_drawer_ = nullptr;
   std::unique_ptr<majin::InGameMenuDialog> ingame_menu_;
   std::atomic<bool> ingame_menu_open_{false};
+  std::atomic<bool> ui_gamepad_poll_active_{false};
   bool input_blocker_held_ = false;
+  bool menu_combo_armed_ = false;
+  bool menu_combo_latched_ = false;
+  std::chrono::steady_clock::time_point menu_combo_start_{};
+  bool imgui_gamepad_had_state_ = false;
+  uint16_t prev_imgui_gamepad_buttons_ = 0;
+  uint8_t prev_imgui_gamepad_lt_ = 0;
+  uint8_t prev_imgui_gamepad_rt_ = 0;
+  int16_t prev_imgui_gamepad_lx_ = 0;
+  int16_t prev_imgui_gamepad_ly_ = 0;
+  int16_t prev_imgui_gamepad_rx_ = 0;
+  int16_t prev_imgui_gamepad_ry_ = 0;
+
+  void ClearImGuiGamepadState() {
+    if (!imgui_gamepad_had_state_ || !imgui_drawer_) {
+      imgui_gamepad_had_state_ = false;
+      prev_imgui_gamepad_buttons_ = 0;
+      prev_imgui_gamepad_lt_ = 0;
+      prev_imgui_gamepad_rt_ = 0;
+      prev_imgui_gamepad_lx_ = 0;
+      prev_imgui_gamepad_ly_ = 0;
+      prev_imgui_gamepad_rx_ = 0;
+      prev_imgui_gamepad_ry_ = 0;
+      return;
+    }
+    ImGuiIO& io = imgui_drawer_->GetIO();
+    constexpr ImGuiKey kDigitalKeys[] = {
+        ImGuiKey_GamepadStart,     ImGuiKey_GamepadBack,      ImGuiKey_GamepadFaceDown,
+        ImGuiKey_GamepadFaceRight, ImGuiKey_GamepadFaceLeft,  ImGuiKey_GamepadFaceUp,
+        ImGuiKey_GamepadDpadLeft,  ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadDpadUp,
+        ImGuiKey_GamepadDpadDown,  ImGuiKey_GamepadL1,        ImGuiKey_GamepadR1,
+        ImGuiKey_GamepadL3,        ImGuiKey_GamepadR3,
+    };
+    for (ImGuiKey key : kDigitalKeys) {
+      io.AddKeyEvent(key, false);
+    }
+    constexpr ImGuiKey kAnalogKeys[] = {
+        ImGuiKey_GamepadL2,         ImGuiKey_GamepadR2,
+        ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight,
+        ImGuiKey_GamepadLStickUp,   ImGuiKey_GamepadLStickDown,
+        ImGuiKey_GamepadRStickLeft, ImGuiKey_GamepadRStickRight,
+        ImGuiKey_GamepadRStickUp,   ImGuiKey_GamepadRStickDown,
+    };
+    for (ImGuiKey key : kAnalogKeys) {
+      io.AddKeyAnalogEvent(key, false, 0.0f);
+    }
+    imgui_gamepad_had_state_ = false;
+    prev_imgui_gamepad_buttons_ = 0;
+    prev_imgui_gamepad_lt_ = 0;
+    prev_imgui_gamepad_rt_ = 0;
+    prev_imgui_gamepad_lx_ = 0;
+    prev_imgui_gamepad_ly_ = 0;
+    prev_imgui_gamepad_rx_ = 0;
+    prev_imgui_gamepad_ry_ = 0;
+  }
+
+  void FeedImGuiGamepadState(bool connected, const rex::input::X_INPUT_GAMEPAD& pad,
+                             bool suppress_start_back) {
+    if (!imgui_drawer_) return;
+    ImGuiIO& io = imgui_drawer_->GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
+
+    if (!connected) {
+      io.BackendFlags &= ~ImGuiBackendFlags_HasGamepad;
+      ClearImGuiGamepadState();
+      return;
+    }
+
+    // In Keyboard & Mouse mode, MnkInputDriver translates keyboard/mouse input
+    // into X_INPUT_GAMEPAD_* bits. Skip gamepad nav injection on frames where
+    // keyboard or mouse buttons are held so ImGui never receives duplicate input.
+    if (rex::cvar::Query<bool>("mnk_mode")) {
+      bool any_kbm_held = false;
+      for (int b = 0; b < ImGuiMouseButton_COUNT; ++b) {
+        if (io.MouseDown[b]) {
+          any_kbm_held = true;
+          break;
+        }
+      }
+      if (!any_kbm_held) {
+        for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_GamepadStart; ++k) {
+          if (ImGui::IsKeyDown(static_cast<ImGuiKey>(k))) {
+            any_kbm_held = true;
+            break;
+          }
+        }
+      }
+      if (any_kbm_held) {
+        ClearImGuiGamepadState();
+        return;
+      }
+    }
+
+    io.BackendFlags |= ImGuiBackendFlags_HasGamepad;
+
+    uint16_t buttons = static_cast<uint16_t>(pad.buttons);
+    if (suppress_start_back) {
+      buttons &= static_cast<uint16_t>(
+          ~(rex::input::X_INPUT_GAMEPAD_START | rex::input::X_INPUT_GAMEPAD_BACK));
+    }
+
+    const uint8_t lt = pad.left_trigger;
+    const uint8_t rt = pad.right_trigger;
+    const int16_t lx = static_cast<int16_t>(pad.thumb_lx);
+    const int16_t ly = static_cast<int16_t>(pad.thumb_ly);
+    const int16_t rx = static_cast<int16_t>(pad.thumb_rx);
+    const int16_t ry = static_cast<int16_t>(pad.thumb_ry);
+
+    auto map_button = [&](ImGuiKey key, uint16_t mask) {
+      io.AddKeyEvent(key, (buttons & mask) != 0);
+    };
+    map_button(ImGuiKey_GamepadStart, rex::input::X_INPUT_GAMEPAD_START);
+    map_button(ImGuiKey_GamepadBack, rex::input::X_INPUT_GAMEPAD_BACK);
+    map_button(ImGuiKey_GamepadFaceDown, rex::input::X_INPUT_GAMEPAD_A);
+    map_button(ImGuiKey_GamepadFaceRight, rex::input::X_INPUT_GAMEPAD_B);
+    map_button(ImGuiKey_GamepadFaceLeft, rex::input::X_INPUT_GAMEPAD_X);
+    map_button(ImGuiKey_GamepadFaceUp, rex::input::X_INPUT_GAMEPAD_Y);
+    map_button(ImGuiKey_GamepadDpadLeft, rex::input::X_INPUT_GAMEPAD_DPAD_LEFT);
+    map_button(ImGuiKey_GamepadDpadRight, rex::input::X_INPUT_GAMEPAD_DPAD_RIGHT);
+    map_button(ImGuiKey_GamepadDpadUp, rex::input::X_INPUT_GAMEPAD_DPAD_UP);
+    map_button(ImGuiKey_GamepadDpadDown, rex::input::X_INPUT_GAMEPAD_DPAD_DOWN);
+    map_button(ImGuiKey_GamepadL1, rex::input::X_INPUT_GAMEPAD_LEFT_SHOULDER);
+    map_button(ImGuiKey_GamepadR1, rex::input::X_INPUT_GAMEPAD_RIGHT_SHOULDER);
+    map_button(ImGuiKey_GamepadL3, rex::input::X_INPUT_GAMEPAD_LEFT_THUMB);
+    map_button(ImGuiKey_GamepadR3, rex::input::X_INPUT_GAMEPAD_RIGHT_THUMB);
+
+    auto map_analog = [&](ImGuiKey key, float v, float v0, float v1) {
+      float vn = (v - v0) / (v1 - v0);
+      vn = std::clamp(vn, 0.0f, 1.0f);
+      io.AddKeyAnalogEvent(key, vn > 0.1f, vn);
+    };
+    map_analog(ImGuiKey_GamepadL2, static_cast<float>(lt), 30.0f, 255.0f);
+    map_analog(ImGuiKey_GamepadR2, static_cast<float>(rt), 30.0f, 255.0f);
+    map_analog(ImGuiKey_GamepadLStickLeft, static_cast<float>(lx), -8000.0f, -32767.0f);
+    map_analog(ImGuiKey_GamepadLStickRight, static_cast<float>(lx), 8000.0f, 32767.0f);
+    map_analog(ImGuiKey_GamepadLStickUp, static_cast<float>(ly), 8000.0f, 32767.0f);
+    map_analog(ImGuiKey_GamepadLStickDown, static_cast<float>(ly), -8000.0f, -32767.0f);
+    map_analog(ImGuiKey_GamepadRStickLeft, static_cast<float>(rx), -8689.0f, -32767.0f);
+    map_analog(ImGuiKey_GamepadRStickRight, static_cast<float>(rx), 8689.0f, 32767.0f);
+    map_analog(ImGuiKey_GamepadRStickUp, static_cast<float>(ry), 8689.0f, 32767.0f);
+    map_analog(ImGuiKey_GamepadRStickDown, static_cast<float>(ry), -8689.0f, -32767.0f);
+
+    const bool state_changed =
+        !imgui_gamepad_had_state_ ||
+        buttons != prev_imgui_gamepad_buttons_ ||
+        lt != prev_imgui_gamepad_lt_ || rt != prev_imgui_gamepad_rt_ ||
+        lx != prev_imgui_gamepad_lx_ || ly != prev_imgui_gamepad_ly_ ||
+        rx != prev_imgui_gamepad_rx_ || ry != prev_imgui_gamepad_ry_;
+    const bool any_active =
+        buttons != 0 || lt > 30 || rt > 30 ||
+        std::abs(int32_t(lx)) > 8000 || std::abs(int32_t(ly)) > 8000 ||
+        std::abs(int32_t(rx)) > 8689 || std::abs(int32_t(ry)) > 8689;
+
+    imgui_gamepad_had_state_ = true;
+    prev_imgui_gamepad_buttons_ = buttons;
+    prev_imgui_gamepad_lt_ = lt;
+    prev_imgui_gamepad_rt_ = rt;
+    prev_imgui_gamepad_lx_ = lx;
+    prev_imgui_gamepad_ly_ = ly;
+    prev_imgui_gamepad_rx_ = rx;
+    prev_imgui_gamepad_ry_ = ry;
+
+    if ((state_changed || any_active) &&
+        runtime() && runtime()->graphics_system() &&
+        runtime()->graphics_system()->presenter()) {
+      runtime()->graphics_system()->presenter()->RequestUIPaintFromUIThread();
+    }
+  }
+
+  void PollGamepadUI() {
+    if (!runtime() || !runtime()->input_system()) return;
+    if (window() && !window()->HasFocus()) {
+      menu_combo_armed_ = false;
+      menu_combo_latched_ = false;
+      ClearImGuiGamepadState();
+      return;
+    }
+
+    auto* input_sys =
+        static_cast<rex::input::InputSystem*>(runtime()->input_system());
+
+    bool any_connected = false;
+    rex::input::X_INPUT_GAMEPAD merged{};
+    {
+      // Temporarily allow InputSystem drivers (SDL/XInput) to pump and report
+      // live gamepad state to the UI while guest input remains blocked by
+      // AddUIInputBlocker().
+      struct ScopedUiPoll {
+        std::atomic<bool>& flag;
+        explicit ScopedUiPoll(std::atomic<bool>& f) : flag(f) {
+          flag.store(true, std::memory_order_release);
+        }
+        ~ScopedUiPoll() { flag.store(false, std::memory_order_release); }
+      } poll_guard(ui_gamepad_poll_active_);
+
+      using rex::X_RESULT;
+      for (uint32_t i = 0; i < 4; ++i) {
+        rex::input::X_INPUT_STATE state{};
+        if (input_sys->GetStateForUI(i, &state) == X_ERROR_SUCCESS) {
+          if (!any_connected) {
+            merged = state.gamepad;
+            any_connected = true;
+          } else {
+            const uint16_t b = static_cast<uint16_t>(merged.buttons) |
+                               static_cast<uint16_t>(state.gamepad.buttons);
+            merged.buttons = b;
+            if (state.gamepad.left_trigger > merged.left_trigger)
+              merged.left_trigger = state.gamepad.left_trigger;
+            if (state.gamepad.right_trigger > merged.right_trigger)
+              merged.right_trigger = state.gamepad.right_trigger;
+            auto pick_axis = [](int16_t a, int16_t b_val) -> int16_t {
+              return std::abs(int32_t(b_val)) > std::abs(int32_t(a)) ? b_val : a;
+            };
+            merged.thumb_lx = pick_axis(merged.thumb_lx, state.gamepad.thumb_lx);
+            merged.thumb_ly = pick_axis(merged.thumb_ly, state.gamepad.thumb_ly);
+            merged.thumb_rx = pick_axis(merged.thumb_rx, state.gamepad.thumb_rx);
+            merged.thumb_ry = pick_axis(merged.thumb_ry, state.gamepad.thumb_ry);
+          }
+        }
+      }
+    }
+
+    const uint16_t buttons = any_connected ? static_cast<uint16_t>(merged.buttons) : 0;
+    constexpr uint16_t kMenuComboMask =
+        rex::input::X_INPUT_GAMEPAD_START | rex::input::X_INPUT_GAMEPAD_BACK;
+    const bool combo_held = (buttons & kMenuComboMask) == kMenuComboMask;
+
+    // Hold Start + Select (Options + Share on PS4, Menu + View on Xbox) for
+    // 400ms to toggle the in-game settings overlay.
+    constexpr auto kMenuComboHoldDuration = std::chrono::milliseconds(400);
+    if (combo_held) {
+      const auto now = std::chrono::steady_clock::now();
+      if (!menu_combo_armed_) {
+        menu_combo_armed_ = true;
+        menu_combo_start_ = now;
+      } else if (!menu_combo_latched_ &&
+                 (now - menu_combo_start_) >= kMenuComboHoldDuration) {
+        menu_combo_latched_ = true;
+        ToggleInGameMenu();
+        return;
+      }
+    } else {
+      menu_combo_armed_ = false;
+      menu_combo_latched_ = false;
+    }
+
+    if (ingame_menu_open_.load(std::memory_order_acquire) && imgui_drawer_) {
+      FeedImGuiGamepadState(any_connected, merged, combo_held || menu_combo_latched_);
+    } else if (imgui_gamepad_had_state_) {
+      ClearImGuiGamepadState();
+    }
+  }
 
   void ToggleInGameMenu() {
     if (ingame_menu_) {
@@ -452,6 +732,7 @@ class MajinApp : public rex::ReXApp {
   void OpenInGameMenu() {
     if (!imgui_drawer_ || ingame_menu_) return;
     ingame_menu_open_.store(true, std::memory_order_release);
+    majin::SetCutsceneMenuOpen(true);
     rex::input::mnk::SetMouseLookActive(false);
     if (runtime() && runtime()->input_system() && !input_blocker_held_) {
       auto* input_sys =
@@ -482,8 +763,10 @@ class MajinApp : public rex::ReXApp {
 
   void CloseInGameMenu() {
     if (!ingame_menu_) return;
+    ClearImGuiGamepadState();
     ingame_menu_.reset();
     ingame_menu_open_.store(false, std::memory_order_release);
+    majin::SetCutsceneMenuOpen(false);
     rex::input::mnk::SetMouseLookActive(true);
     if (input_blocker_held_ && runtime() && runtime()->input_system()) {
       auto* input_sys =
@@ -495,6 +778,9 @@ class MajinApp : public rex::ReXApp {
 
   void OnShutdown() override {
     CloseInGameMenu();
+    majin::SetCutsceneInputSystem(nullptr);
+    majin::SetCutsceneWindow(nullptr);
+    majin::SetCutsceneMenuOpen(false);
   }
 
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
@@ -567,6 +853,7 @@ class MajinApp : public rex::ReXApp {
     colors[ImGuiCol_TabActive] = ImVec4(0.427f, 0.655f, 0.071f, 0.24f);
     colors[ImGuiCol_TabUnfocused] = ImVec4(0.094f, 0.106f, 0.141f, 1.00f);
     colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.137f, 0.153f, 0.204f, 1.00f);
+    colors[ImGuiCol_NavCursor] = ImVec4(0.220f, 0.741f, 0.973f, 0.95f);
     colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.04f, 0.05f, 0.07f, 0.68f);
   }
 

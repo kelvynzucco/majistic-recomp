@@ -26,15 +26,15 @@ fn default_rendering_path() -> String {
 }
 
 fn default_frame_rate_mode() -> String {
-    "30".into()
+    "60".into()
 }
 
 fn default_post_effect() -> String {
-    "dedither_fxaa".into()
+    "fxaa".into()
 }
 
 fn default_upscaler() -> String {
-    "bilinear".into()
+    "fsr".into()
 }
 
 fn default_cutscene_speed() -> u32 {
@@ -112,7 +112,7 @@ fn default_fov_scale() -> f64 {
 }
 
 fn default_draw_distance_scale() -> f64 {
-    3.0
+    1.0
 }
 
 fn default_dedither_strength() -> f64 {
@@ -124,15 +124,15 @@ fn default_dof_intensity() -> f64 {
 }
 
 fn default_dof_mode() -> String {
-    "bokeh".into()
+    "native".into()
 }
 
 fn default_foliage_alpha_mode() -> String {
-    "solid".into()
+    "lush".into()
 }
 
 fn default_shadow_pcf_mode() -> String {
-    "soft".into()
+    "bilinear".into()
 }
 
 fn default_shadow_sssm_mode() -> String {
@@ -144,7 +144,7 @@ fn default_bloom_intensity() -> f64 {
 }
 
 fn default_fog_intensity() -> f64 {
-    0.80
+    1.0
 }
 
 fn default_cas_sharpness() -> f64 {
@@ -172,7 +172,7 @@ where
 }
 
 fn default_shadow_scale() -> u32 {
-    2
+    1
 }
 
 fn default_shadow_slope_bias() -> f64 {
@@ -274,10 +274,10 @@ where
 {
     let opt = Option::<String>::deserialize(deserializer)?;
     let trimmed = opt.unwrap_or_default().trim().to_ascii_lowercase();
-    if trimmed == "native" {
-        Ok("native".into())
-    } else {
+    if trimmed == "bokeh" {
         Ok("bokeh".into())
+    } else {
+        Ok("native".into())
     }
 }
 
@@ -289,7 +289,7 @@ where
     let trimmed = opt.unwrap_or_default().trim().to_ascii_lowercase();
     match trimmed.as_str() {
         "smooth" | "lush" | "original" | "solid" => Ok(trimmed),
-        _ => Ok("solid".into()),
+        _ => Ok("lush".into()),
     }
 }
 
@@ -301,7 +301,7 @@ where
     let trimmed = opt.unwrap_or_default().trim().to_ascii_lowercase();
     match trimmed.as_str() {
         "soft" | "bilinear" | "ultra" | "original" => Ok(trimmed),
-        _ => Ok("soft".into()),
+        _ => Ok("bilinear".into()),
     }
 }
 
@@ -338,11 +338,11 @@ pub struct Settings {
     pub shadow_scale: u32,
     #[serde(rename = "ShadowPcfMode", default = "default_shadow_pcf_mode", deserialize_with = "deserialize_nullable_shadow_pcf_mode")]
     pub shadow_pcf_mode: String,
-    #[serde(rename = "ShadowReceiverBias", default = "default_true", deserialize_with = "deserialize_nullable_bool_true")]
+    #[serde(rename = "ShadowReceiverBias", default = "default_false", deserialize_with = "deserialize_nullable_bool_false")]
     pub shadow_receiver_bias: bool,
     #[serde(rename = "ShadowTwoSided", default = "default_false", deserialize_with = "deserialize_nullable_bool_false")]
     pub shadow_two_sided: bool,
-    #[serde(rename = "ShadowTexelSnap", default = "default_true", deserialize_with = "deserialize_nullable_bool_true")]
+    #[serde(rename = "ShadowTexelSnap", default = "default_false", deserialize_with = "deserialize_nullable_bool_false")]
     pub shadow_texel_snap: bool,
     #[serde(rename = "ShadowSssmMode", default = "default_shadow_sssm_mode", deserialize_with = "deserialize_nullable_shadow_sssm_mode")]
     pub shadow_sssm_mode: String,
@@ -412,7 +412,7 @@ pub struct Settings {
     pub bloom: bool,
     #[serde(rename = "BloomIntensity", default = "default_bloom_intensity", deserialize_with = "deserialize_nullable_f64_080")]
     pub bloom_intensity: f64,
-    #[serde(rename = "FogIntensity", default = "default_fog_intensity", deserialize_with = "deserialize_nullable_f64_080")]
+    #[serde(rename = "FogIntensity", default = "default_fog_intensity", deserialize_with = "deserialize_nullable_f64")]
     pub fog_intensity: f64,
     #[serde(rename = "TepeuAmbientVfx", default = "default_true", deserialize_with = "deserialize_nullable_bool_true")]
     pub tepeu_ambient_vfx: bool,
@@ -438,22 +438,22 @@ impl Default for Settings {
             window_size: "1280x720".into(),
             fullscreen: false,
             render_scale: 1,
-            shadow_scale: 2,
-            shadow_pcf_mode: "soft".into(),
-            shadow_receiver_bias: true,
+            shadow_scale: 1,
+            shadow_pcf_mode: "bilinear".into(),
+            shadow_receiver_bias: false,
             shadow_two_sided: false,
-            shadow_texel_snap: true,
+            shadow_texel_snap: false,
             shadow_sssm_mode: "auto".into(),
             shadow_slope_bias: 0.0,
             shadow_constant_bias: 0.0,
             shadow_bias_clamp: 0.0,
             rendering_path: "Vulkan".into(),
-            frame_rate_mode: "30".into(),
+            frame_rate_mode: "60".into(),
             vsync: true,
-            post_effect: "dedither_fxaa".into(),
+            post_effect: "fxaa".into(),
             dedither_strength: 0.85,
-            foliage_alpha_mode: "solid".into(),
-            upscaler: "bilinear".into(),
+            foliage_alpha_mode: "lush".into(),
+            upscaler: "fsr".into(),
             skip_intro_logos: false,
             skip_cutscenes: false,
             cutscene_speed: 4,
@@ -469,15 +469,15 @@ impl Default for Settings {
             anim_speed_fix: false,
             dt_smoothing: true,
             fov_scale: 1.0,
-            draw_distance_scale: 3.0,
+            draw_distance_scale: 1.0,
             pause_blur: false,
             pause_distortion: true,
             depth_of_field: true,
             depth_of_field_intensity: 0.40,
-            depth_of_field_mode: "bokeh".into(),
+            depth_of_field_mode: "native".into(),
             bloom: true,
             bloom_intensity: 0.80,
-            fog_intensity: 0.80,
+            fog_intensity: 1.0,
             tepeu_ambient_vfx: true,
             tyndall: true,
             cas_sharpness: 0.0,
@@ -1691,6 +1691,23 @@ fn is_window_maximized(window: tauri::Window) -> bool {
     window.is_maximized().unwrap_or(false)
 }
 
+#[tauri::command]
+fn get_screen_resolution(window: tauri::Window) -> (u32, u32) {
+    if let Ok(Some(monitor)) = window.current_monitor().or_else(|_| window.primary_monitor()) {
+        let size = monitor.size();
+        if size.width > 0 && size.height > 0 {
+            return (size.width, size.height);
+        }
+    }
+    if let Ok(Some(monitor)) = window.primary_monitor() {
+        let size = monitor.size();
+        if size.width > 0 && size.height > 0 {
+            return (size.width, size.height);
+        }
+    }
+    (1920, 1080)
+}
+
 /// Moves the window while the left mouse button is held. Tauri's native start_dragging()
 /// returns Ok but does not move the window here (WebView2 keeps the mouse capture), so the
 /// drag is driven manually: poll the cursor and move the window until the button is released.
@@ -2246,6 +2263,12 @@ pub fn run() {
                         }
                     }
 
+                    // Ensure the launcher starts maximized while preserving its normal
+                    // restored size (1366x768) and full resizability when unmaximized.
+                    if !main_window.is_maximized().unwrap_or(false) {
+                        let _ = main_window.maximize();
+                    }
+
                     // Watchdog thread: checks window state periodically (dev-mode only)
                     if is_dev_or_debug() {
                         let window_for_watchdog = main_window.clone();
@@ -2417,6 +2440,7 @@ pub fn run() {
             toggle_maximize_window,
             close_window,
             is_window_maximized,
+            get_screen_resolution,
             start_drag_window,
             log_message,
             is_dev_mode,
@@ -2490,15 +2514,15 @@ mod tests {
         assert!(!settings.pause_blur);
         assert!(settings.pause_distortion);
         assert_eq!(settings.depth_of_field_intensity, 0.40);
-        assert_eq!(settings.depth_of_field_mode, "bokeh");
+        assert_eq!(settings.depth_of_field_mode, "native");
         assert_eq!(settings.bloom_intensity, 0.80);
-        assert_eq!(settings.fog_intensity, 0.80);
+        assert_eq!(settings.fog_intensity, 1.0);
         assert_eq!(settings.cas_sharpness, 0.0);
         assert_eq!(settings.fsr_reduction, 0.0);
         assert!(!settings.window_fps);
-        assert_eq!(settings.shadow_slope_bias, 0.30);
+        assert_eq!(settings.shadow_slope_bias, 0.0);
         assert_eq!(settings.shadow_constant_bias, 0.0);
-        assert_eq!(settings.shadow_bias_clamp, 0.002);
+        assert_eq!(settings.shadow_bias_clamp, 0.0);
         assert!(!settings.dev_mode);
     }
 
@@ -2515,8 +2539,18 @@ mod tests {
         assert_eq!(settings.window_size, "1280x720");
         assert!(settings.fullscreen);
         assert_eq!(settings.render_scale, 1);
+        assert_eq!(settings.frame_rate_mode, "60");
+        assert_eq!(settings.upscaler, "fsr");
+        assert_eq!(settings.post_effect, "fxaa");
+        assert_eq!(settings.foliage_alpha_mode, "lush");
+        assert_eq!(settings.shadow_scale, 1);
+        assert_eq!(settings.shadow_pcf_mode, "bilinear");
+        assert!(!settings.shadow_receiver_bias);
+        assert!(!settings.shadow_texel_snap);
         assert_eq!(settings.fov_scale, 1.0);
-        assert_eq!(settings.draw_distance_scale, 3.0);
+        assert_eq!(settings.draw_distance_scale, 1.0);
+        assert_eq!(settings.depth_of_field_mode, "native");
+        assert_eq!(settings.fog_intensity, 1.0);
         assert_eq!(settings.cutscene_speed, 4);
         assert_eq!(settings.language, "English");
         assert!(!settings.step_fix);

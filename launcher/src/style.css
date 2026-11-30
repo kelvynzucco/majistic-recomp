@@ -239,6 +239,13 @@ input[type="range"]:focus-visible {
   background: var(--brand);
 }
 .nav-btn.hidden { display: none; }
+.nav-btn:disabled,
+.nav-btn:disabled:hover {
+  opacity: 0.4;
+  color: #64748b;
+  background: transparent;
+  cursor: not-allowed;
+}
 
 /* Cards */
 main section {

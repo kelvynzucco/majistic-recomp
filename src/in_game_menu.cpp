@@ -10,6 +10,7 @@
 #include <rex/cvar.h>
 #include <rex/logging.h>
 #include <rex/input/mnk/mnk_input_driver.h>
+#include <rex/perf/counter.h>
 #include <rex/ui/image_decode.h>
 
 #include <imgui.h>
@@ -792,51 +793,52 @@ bool DrawCloseButton(const char* id, float size, bool* out_hovered) {
 
 }  // namespace
 
-InGameMenuDialog::InGameMenuDialog(rex::ui::ImGuiDrawer* imgui_drawer,
-                                   std::function<void()> on_resume,
-                                   std::function<void()> on_quit,
-                                   std::function<void()> on_clear_caches,
-                                   rex::ui::ImmediateDrawer* immediate_drawer)
-    : rex::ui::ImGuiDialog(imgui_drawer),
-      on_resume_(std::move(on_resume)),
-      on_quit_(std::move(on_quit)),
-      on_clear_caches_(std::move(on_clear_caches)),
-      immediate_drawer_(immediate_drawer),
-      apply_windowed_rect_(!g_overlay_state.is_fullscreen) {
-  rex::input::mnk::SetMouseLookActive(false);
-  REXLOG_INFO("[InGameMenu] Opened in-game settings overlay.");
-}
-
-InGameMenuDialog::~InGameMenuDialog() {
-  prompts_atlas_texture_.reset();
-  rex::input::mnk::SetMouseLookActive(true);
-  REXLOG_INFO("[InGameMenu] Closed in-game settings overlay.");
-}
-
-ImTextureID InGameMenuDialog::EnsurePromptsAtlasTexture() {
-  if (prompts_atlas_texture_) {
-    return reinterpret_cast<ImTextureID>(prompts_atlas_texture_.get());
+std::unique_ptr<rex::ui::ImmediateTexture> CreatePromptsAtlasTexture(
+    rex::ui::ImmediateDrawer* immediate_drawer) {
+  if (!immediate_drawer) {
+    return nullptr;
   }
-  if (prompts_atlas_load_attempted_ || !immediate_drawer_) {
-    return ImTextureID{};
-  }
-  prompts_atlas_load_attempted_ = true;
   int width = 0;
   int height = 0;
   std::vector<uint8_t> rgba = rex::ui::DecodeImageRGBA(
       GetInputPromptsAtlasPngData(), GetInputPromptsAtlasPngSize(), width, height);
   if (rgba.empty() || width <= 0 || height <= 0) {
     REXLOG_WARN("[InGameMenu] Failed to decode embedded Kenney input prompts atlas.");
-    return ImTextureID{};
+    return nullptr;
   }
-  prompts_atlas_texture_ = immediate_drawer_->CreateTexture(
+  auto texture = immediate_drawer->CreateTexture(
       static_cast<uint32_t>(width), static_cast<uint32_t>(height),
       rex::ui::ImmediateTextureFilter::kLinear, false, rgba.data());
-  if (!prompts_atlas_texture_) {
+  if (!texture) {
     REXLOG_WARN("[InGameMenu] Failed to create GPU texture for Kenney input prompts atlas.");
-    return ImTextureID{};
   }
-  return reinterpret_cast<ImTextureID>(prompts_atlas_texture_.get());
+  return texture;
+}
+
+InGameMenuDialog::InGameMenuDialog(rex::ui::ImGuiDrawer* imgui_drawer,
+                                   std::function<void()> on_resume,
+                                   std::function<void()> on_quit,
+                                   std::function<void()> on_clear_caches,
+                                   rex::ui::ImmediateTexture* prompts_atlas_texture)
+    : rex::ui::ImGuiDialog(imgui_drawer),
+      on_resume_(std::move(on_resume)),
+      on_quit_(std::move(on_quit)),
+      on_clear_caches_(std::move(on_clear_caches)),
+      prompts_atlas_texture_(prompts_atlas_texture),
+      apply_windowed_rect_(!g_overlay_state.is_fullscreen) {
+  rex::input::mnk::SetMouseLookActive(false);
+  REXLOG_INFO("[InGameMenu] Opened in-game settings overlay.");
+}
+
+InGameMenuDialog::~InGameMenuDialog() {
+  rex::input::mnk::SetMouseLookActive(true);
+  REXLOG_INFO("[InGameMenu] Closed in-game settings overlay.");
+}
+
+ImTextureID InGameMenuDialog::PromptsAtlasTextureId() const {
+  return prompts_atlas_texture_
+             ? reinterpret_cast<ImTextureID>(prompts_atlas_texture_)
+             : ImTextureID{};
 }
 
 bool InGameMenuDialog::SaveSettingsToLauncherConfig() {
@@ -1021,7 +1023,7 @@ void InGameMenuDialog::SelectNavItem(NavItem item) {
 
 void InGameMenuDialog::DrawTopNavBar(bool& resume_requested) {
   const auto& fonts = GetUiFonts();
-  const ImTextureID atlas_tex = EnsurePromptsAtlasTexture();
+  const ImTextureID atlas_tex = PromptsAtlasTextureId();
   if (!g_overlay_state.layout_style_initialized) {
     g_overlay_state.use_playstation_layout = DetectPlayStationControllerConnected();
     g_overlay_state.layout_style_initialized = true;
@@ -1157,6 +1159,9 @@ void InGameMenuDialog::DrawTopNavBar(bool& resume_requested) {
 }
 
 void InGameMenuDialog::OnDraw(ImGuiIO& io) {
+  if (close_dispatched_) {
+    return;
+  }
   if (save_status_timer_ > 0.0f) {
     save_status_timer_ -= io.DeltaTime;
     if (save_status_timer_ <= 0.0f) {
@@ -1497,8 +1502,10 @@ void InGameMenuDialog::OnDraw(ImGuiIO& io) {
   nav_busy_prev_frame_ = nav_busy_after;
 
   if (quit_requested && on_quit_) {
+    close_dispatched_ = true;
     on_quit_();
   } else if (resume_requested && on_resume_) {
+    close_dispatched_ = true;
     on_resume_();
   }
 }
@@ -1652,14 +1659,12 @@ void InGameMenuDialog::DrawGraphicsTab() {
     }
     DrawHintText("Applies swapchain color dithering (present_dither). Disable to eliminate screen grain/noise.");
 
-    if (dev_mode) {
-      ImGui::Spacing();
-      bool show_fps = rex::cvar::Query<bool>("majin_window_fps");
-      if (ImGui::Checkbox("Window Title FPS", &show_fps)) {
-        rex::cvar::SetFlagByName("majin_window_fps", show_fps ? "true" : "false");
-      }
-      DrawHintText("Show Live Guest FPS in Window Title (majin_window_fps).");
+    ImGui::Spacing();
+    bool show_fps = rex::cvar::Query<bool>("majin_window_fps");
+    if (ImGui::Checkbox("FPS Overlay", &show_fps)) {
+      rex::cvar::SetFlagByName("majin_window_fps", show_fps ? "true" : "false");
     }
+    DrawHintText("Show a compact live FPS counter in the top-right corner of the game.");
   }
   EndCard();
 
@@ -2252,7 +2257,7 @@ void InGameMenuDialog::DrawAtmosphereTab() {
 }
 
 void InGameMenuDialog::DrawDeviceLayoutCard(bool mnk_enabled) {
-  const ImTextureID atlas_tex = EnsurePromptsAtlasTexture();
+  const ImTextureID atlas_tex = PromptsAtlasTextureId();
   const auto& fonts = GetUiFonts();
 
   auto draw_icon_at = [&](ImDrawList* dl, InputPromptIcon icon, const ImVec2& pos, float sz) {
@@ -2811,7 +2816,7 @@ void InGameMenuDialog::DrawPreferencesTab() {
 
     DrawHintText(
         "Reveal hidden experimental and diagnostic options in the in-game menu "
-        "(Uncapped FPS, De-Dither debug modes, and Window Title FPS). Disabled by default.");
+        "(Uncapped FPS and De-Dither debug modes). Disabled by default.");
   }
   EndCard();
 
@@ -2940,6 +2945,72 @@ void InGameMenuDialog::DrawQuitActionTab(bool& quit_requested) {
     PopFontSafe(fonts.semibold);
   }
   EndCard();
+}
+
+FpsOverlayDialog::FpsOverlayDialog(rex::ui::ImGuiDrawer* imgui_drawer,
+                                   std::function<bool()> is_settings_menu_open)
+    : rex::ui::ImGuiDialog(imgui_drawer),
+      is_settings_menu_open_(std::move(is_settings_menu_open)) {}
+
+void FpsOverlayDialog::OnDraw(ImGuiIO& io) {
+  if (!rex::cvar::Query<bool>("majin_window_fps")) return;
+  if (is_settings_menu_open_ && is_settings_menu_open_()) return;
+
+  const ImGuiViewport* viewport = ImGui::GetMainViewport();
+  const ImVec2 vp_pos = viewport ? viewport->Pos : ImVec2(0.0f, 0.0f);
+  const ImVec2 vp_size =
+      (viewport && viewport->Size.x > 0.0f && viewport->Size.y > 0.0f)
+          ? viewport->Size
+          : io.DisplaySize;
+
+  constexpr float kMarginX = 14.0f;
+  constexpr float kMarginY = 12.0f;
+  ImGui::SetNextWindowPos(ImVec2(vp_pos.x + vp_size.x - kMarginX, vp_pos.y + kMarginY),
+                          ImGuiCond_Always, ImVec2(1.0f, 0.0f));
+
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 7.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 1.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(9.0f, 4.0f));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.0f, 1.0f));
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.059f, 0.067f, 0.090f, 0.72f));
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.196f, 0.220f, 0.290f, 0.55f));
+
+  constexpr ImGuiWindowFlags kHudFlags =
+      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing |
+      ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoInputs |
+      ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+  if (ImGui::Begin("###MajinFpsOverlay", nullptr, kHudFlags)) {
+    const auto& fonts = GetUiFonts();
+    const int64_t fps = rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFps);
+    const int64_t sample = rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFrameTimeUs);
+
+    PushFontSafe(fonts.semibold ? fonts.semibold : fonts.caption);
+    if (sample > 0) {
+      const ImVec4 num_col =
+          (fps >= 55) ? kColMajinLight : (fps >= 28 ? kColSkyAccent : kColAmberText);
+      ImGui::PushStyleColor(ImGuiCol_Text, num_col);
+      ImGui::Text("%lld", static_cast<long long>(fps));
+      ImGui::PopStyleColor();
+    } else {
+      ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+      ImGui::TextUnformatted("--");
+      ImGui::PopStyleColor();
+    }
+    PopFontSafe(fonts.semibold ? fonts.semibold : fonts.caption);
+
+    ImGui::SameLine(0.0f, 4.0f);
+    PushFontSafe(fonts.caption);
+    ImGui::PushStyleColor(ImGuiCol_Text, kColTextMuted);
+    ImGui::TextUnformatted("FPS");
+    ImGui::PopStyleColor();
+    PopFontSafe(fonts.caption);
+  }
+  ImGui::End();
+
+  ImGui::PopStyleColor(2);
+  ImGui::PopStyleVar(4);
 }
 
 }  // namespace majin

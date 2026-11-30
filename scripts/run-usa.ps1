@@ -1,28 +1,28 @@
 param(
     [ValidateSet('Debug','Release')][string]$Configuration = 'Release',
-    [ValidateSet('1280x720','1920x1080','2560x1440','3840x2160')][string]$WindowSize = '1280x720',
+    [ValidatePattern('^\d{3,5}x\d{3,5}$')][string]$WindowSize = '1280x720',
     $Fullscreen = $false,
     $VSync = $true,
     [ValidateRange(1,3)][int]$RenderScale = 1,
-    [ValidateRange(1,4)][int]$ShadowScale = 2,
-    [ValidateSet('soft','bilinear','ultra','original')][string]$ShadowPcfMode = 'soft',
-    $ShadowReceiverBias = $true,
+    [ValidateRange(1,4)][int]$ShadowScale = 1,
+    [ValidateSet('soft','bilinear','ultra','original')][string]$ShadowPcfMode = 'bilinear',
+    $ShadowReceiverBias = $false,
     $ShadowTwoSided = $false,
-    $ShadowTexelSnap = $true,
+    $ShadowTexelSnap = $false,
     [ValidateSet('auto','original','subtle','off')][string]$ShadowSssmMode = 'auto',
     [ValidateRange(-2.0, 3.0)][double]$ShadowSlopeBias = 0.00,
     [ValidateRange(-2.0, 2.0)][double]$ShadowConstantBias = 0.000,
     [ValidateRange(0.0, 0.05)][double]$ShadowBiasClamp = 0.000,
-    [ValidateSet('none','fxaa','fxaa_extreme','dedither','dedither_fxaa','dedither_fxaa_extreme','dedither_debug')][string]$PostEffect = 'none',
+    [ValidateSet('none','fxaa','fxaa_extreme','dedither','dedither_fxaa','dedither_fxaa_extreme','dedither_debug')][string]$PostEffect = 'fxaa',
     [ValidateRange(0.0, 1.0)][double]$DeDitherStrength = 0.85,
-    [ValidateSet('solid','smooth','lush','original')][string]$FoliageAlphaMode = 'solid',
+    [ValidateSet('solid','smooth','lush','original')][string]$FoliageAlphaMode = 'lush',
     [ValidateSet('fsr','cas','bilinear')][string]$Upscaler = 'fsr',
     [ValidateSet('Default','D3D12','ROV','RTV','Vulkan','Vulkan_FSI','Vulkan_FBO')][string]$RenderingPath = 'Default',
     [ValidateSet('Controller','KeyboardMouse')][string]$InputMode = 'Controller',
     [ValidateRange(0.01,10)][double]$MouseSensitivity = 1.0,
     $RecordPerformance = $true,
     $IncludeHardware = $false,
-    [ValidateSet('Original','30','60','Uncapped')][string]$FrameRateMode = '30',
+    [ValidateSet('Original','30','60','Uncapped')][string]$FrameRateMode = '60',
     $SkipCutscenes = $true,
     [ValidateRange(1,16)][int]$CutsceneSpeed = 4,
     $SkipIntroLogos = $false,
@@ -37,10 +37,10 @@ param(
     $PauseDistortion = $true,
     $DepthOfField = $true,
     [ValidateRange(-1.0, 2.0)][double]$DepthOfFieldIntensity = -1.0,
-    [ValidateSet('bokeh', 'native')][string]$DepthOfFieldMode = 'bokeh',
+    [ValidateSet('bokeh', 'native')][string]$DepthOfFieldMode = 'native',
     $Bloom = 0.80,
     [ValidateRange(0.0, 2.0)][double]$BloomIntensity = 0.80,
-    [ValidateRange(0.0, 1.0)][double]$FogIntensity = 0.80,
+    [ValidateRange(0.0, 1.0)][double]$FogIntensity = 1.0,
     $TepeuAmbientVfx = $true,
     $Tyndall = $true,
     [ValidateRange(0.0, 1.0)][double]$CasSharpness = 0.0,
@@ -289,7 +289,7 @@ if ($InputMode -eq 'KeyboardMouse') {
     }
 }
 
-$isWindowFps = if ($null -ne $WindowFps) { ConvertTo-Bool $WindowFps } else { (-not $isFullscreen) }
+$isWindowFps = if ($null -ne $WindowFps) { ConvertTo-Bool $WindowFps } else { $false }
 $launchArgs += "--majin_window_fps=$($isWindowFps.ToString().ToLowerInvariant())"
 $launchArgs += "--majin_dev_mode=$($isDevMode.ToString().ToLowerInvariant())"
 if ($isRecordPerf -and $enableRuntimeLogs -and $logPath -and (-not $ShaderPrebuildOnly)) {

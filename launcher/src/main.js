@@ -160,28 +160,28 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 });
 
-// Default configuration structure
+// Default configuration structure (matches the "Medium" graphics preset)
 const defaultSettings = {
   WindowSize: "1280x720",
   Fullscreen: false,
   RenderScale: 1,
-  ShadowScale: 2,
-  ShadowPcfMode: "soft",
-  ShadowReceiverBias: true,
+  ShadowScale: 1,
+  ShadowPcfMode: "bilinear",
+  ShadowReceiverBias: false,
   ShadowTwoSided: false,
-  ShadowTexelSnap: true,
+  ShadowTexelSnap: false,
   ShadowSssmMode: "auto",
   ShadowSlopeBias: 0.00,
   ShadowConstantBias: 0.000,
   ShadowBiasClamp: 0.000,
   RenderingPath: "Vulkan",
-  FrameRateMode: "30",
+  FrameRateMode: "60",
   VSync: true,
   PresentDither: false,
-  PostEffect: "dedither_fxaa",
+  PostEffect: "fxaa",
   DeDitherStrength: 0.85,
-  FoliageAlphaMode: "solid",
-  Upscaler: "bilinear",
+  FoliageAlphaMode: "lush",
+  Upscaler: "fsr",
   CasSharpness: 0.0,
   FsrReduction: 0.0,
   SkipIntroLogos: false,
@@ -199,13 +199,13 @@ const defaultSettings = {
   AnimSpeedFix: false,
   DtSmoothing: true,
   FovScale: 1.0,
-  DrawDistanceScale: 3.0,
+  DrawDistanceScale: 1.0,
   DepthOfField: true,
   DepthOfFieldIntensity: 0.40,
-  DepthOfFieldMode: "bokeh",
+  DepthOfFieldMode: "native",
   Bloom: true,
   BloomIntensity: 0.80,
-  FogIntensity: 0.80,
+  FogIntensity: 1.0,
   TepeuAmbientVfx: true,
   Tyndall: true,
   PauseDistortion: true,
@@ -339,6 +339,7 @@ const elements = {
   presetDescription: document.getElementById("presetDescription"),
   graphicsPresetGroup: document.getElementById("graphicsPresetGroup"),
   windowSize: document.getElementById("windowSize"),
+  windowSizeLabel: document.getElementById("windowSizeLabel"),
   fullscreen: document.getElementById("fullscreen"),
   renderScale: document.getElementById("renderScale"),
   shadowScale: document.getElementById("shadowScale"),
@@ -605,6 +606,34 @@ document.addEventListener("keydown", (e) => {
 // ==========================================
 // Tab Switching
 // ==========================================
+function updateSetupLockUI() {
+  const isReady = Boolean(gameStatus?.isReady);
+  const lockedTabs = [
+    elements.tabBtnGraphics,
+    elements.tabBtnControls,
+    elements.tabBtnFixes,
+    elements.tabBtnPreferences,
+    elements.tabBtnSaves,
+    elements.tabBtnShadow,
+    elements.tabBtnAtmosphere,
+  ];
+  lockedTabs.forEach((btn) => {
+    if (!btn) return;
+    btn.disabled = !isReady;
+    btn.title = isReady ? "" : "Complete Setup Game first";
+  });
+
+  if (elements.footerActiveSaveBtn) {
+    elements.footerActiveSaveBtn.disabled = !isReady;
+    elements.footerActiveSaveBtn.classList.toggle("opacity-45", !isReady);
+    elements.footerActiveSaveBtn.classList.toggle("cursor-not-allowed", !isReady);
+    elements.footerActiveSaveBtn.classList.toggle("cursor-pointer", isReady);
+    elements.footerActiveSaveBtn.title = isReady
+      ? "Click to manage save profiles"
+      : "Complete Setup Game first";
+  }
+}
+
 function switchTab(tab) {
   const activeClass =
     "nav-btn nav-btn-active";
@@ -612,7 +641,9 @@ function switchTab(tab) {
     "nav-btn";
 
   let target = tab === "settings" ? "graphics" : tab;
-  if (!isDevModeCached && (target === "shadow" || target === "atmosphere")) {
+  if (!gameStatus?.isReady) {
+    target = "build";
+  } else if (!isDevModeCached && (target === "shadow" || target === "atmosphere")) {
     target = "graphics";
   }
 
@@ -996,22 +1027,108 @@ async function loadAvailableLanguages(preferredText = null, preferredAudio = nul
   }
 }
 
+let detectedScreenResolution = { width: 1920, height: 1080 };
+
+async function detectScreenResolution() {
+  try {
+    const res = await invoke("get_screen_resolution");
+    if (Array.isArray(res) && res.length === 2 && res[0] > 0 && res[1] > 0) {
+      detectedScreenResolution = { width: Math.round(res[0]), height: Math.round(res[1]) };
+      return detectedScreenResolution;
+    }
+  } catch (_) {
+    // Fallback to WebView screen dimensions
+  }
+  const dpr = window.devicePixelRatio || 1;
+  const sw = Math.round((window.screen?.width || 1920) * dpr);
+  const sh = Math.round((window.screen?.height || 1080) * dpr);
+  if (sw > 0 && sh > 0) {
+    detectedScreenResolution = { width: sw, height: sh };
+  }
+  return detectedScreenResolution;
+}
+
+function populateWindowSizeOptions(preferredValue = null) {
+  if (!elements.windowSize) return;
+  const maxW = detectedScreenResolution.width;
+  const maxH = detectedScreenResolution.height;
+
+  const presets = [
+    { w: 1280, h: 720, tag: "720p - Native" },
+    { w: 1920, h: 1080, tag: "1080p" },
+    { w: 2560, h: 1440, tag: "1440p" },
+    { w: 3840, h: 2160, tag: "4K" },
+  ];
+
+  // Keep only presets up to the user's current Windows screen resolution
+  const available = presets
+    .filter((p) => p.w <= maxW && p.h <= maxH)
+    .map((p) => {
+      const isMax = p.w === maxW && p.h === maxH;
+      const label = isMax
+        ? `${p.w}x${p.h} (${p.tag} - Maximized)`
+        : `${p.w}x${p.h} (${p.tag})`;
+      return { value: `${p.w}x${p.h}`, w: p.w, h: p.h, label };
+    });
+
+  // Always include the user's exact Windows resolution as the top option if non-standard
+  if (!available.some((o) => o.w === maxW && o.h === maxH)) {
+    available.push({
+      value: `${maxW}x${maxH}`,
+      w: maxW,
+      h: maxH,
+      label: `${maxW}x${maxH} (Maximized)`,
+    });
+  }
+
+  available.sort((a, b) => a.w * a.h - b.w * b.h || a.w - b.w);
+
+  const prevValue = preferredValue || elements.windowSize.value || "1280x720";
+  elements.windowSize.innerHTML = "";
+  for (const optDef of available) {
+    const opt = document.createElement("option");
+    opt.value = optDef.value;
+    opt.textContent = optDef.label;
+    elements.windowSize.appendChild(opt);
+  }
+
+  if (available.some((o) => o.value === prevValue)) {
+    elements.windowSize.value = prevValue;
+  } else {
+    // Clamp saved resolution exceeding the current monitor to the max available option
+    elements.windowSize.value = available[available.length - 1].value;
+  }
+  refreshCustomSelect(elements.windowSize);
+}
+
+function updateDisplayModeState() {
+  if (!elements.windowSize || !elements.fullscreen) return;
+  const isFullscreen = elements.fullscreen.value === "true";
+  elements.windowSize.disabled = isFullscreen;
+  if (elements.windowSizeLabel) {
+    elements.windowSizeLabel.classList.toggle("text-slate-500", isFullscreen);
+    elements.windowSizeLabel.classList.toggle("text-slate-300", !isFullscreen);
+  }
+  refreshCustomSelect(elements.windowSize);
+}
+
 // ==========================================
 // Settings Management
 // ==========================================
 function populateForm(settings) {
-  if (elements.windowSize) elements.windowSize.value = settings.WindowSize || "1280x720";
+  populateWindowSizeOptions(settings.WindowSize || "1280x720");
   if (elements.fullscreen) elements.fullscreen.value = String(!!settings.Fullscreen);
+  updateDisplayModeState();
   if (elements.renderScale) elements.renderScale.value = String(settings.RenderScale || 1);
-  if (elements.shadowScale) elements.shadowScale.value = String(settings.ShadowScale !== undefined ? settings.ShadowScale : 2);
+  if (elements.shadowScale) elements.shadowScale.value = String(settings.ShadowScale !== undefined ? settings.ShadowScale : 1);
   if (elements.shadowPcfMode) {
     const validPcf = ["soft", "bilinear", "ultra", "original"];
-    const pcf = String(settings.ShadowPcfMode || "soft").toLowerCase();
-    elements.shadowPcfMode.value = validPcf.includes(pcf) ? pcf : "soft";
+    const pcf = String(settings.ShadowPcfMode || "bilinear").toLowerCase();
+    elements.shadowPcfMode.value = validPcf.includes(pcf) ? pcf : "bilinear";
   }
-  if (elements.shadowReceiverBias) elements.shadowReceiverBias.checked = settings.ShadowReceiverBias ?? true;
+  if (elements.shadowReceiverBias) elements.shadowReceiverBias.checked = settings.ShadowReceiverBias ?? false;
   if (elements.shadowTwoSided) elements.shadowTwoSided.checked = settings.ShadowTwoSided ?? false;
-  if (elements.shadowTexelSnap) elements.shadowTexelSnap.checked = settings.ShadowTexelSnap ?? true;
+  if (elements.shadowTexelSnap) elements.shadowTexelSnap.checked = settings.ShadowTexelSnap ?? false;
   if (elements.shadowSssmMode) {
     const validSssm = ["auto", "original", "subtle", "off"];
     const sssm = String(settings.ShadowSssmMode || "auto").toLowerCase();
@@ -1038,13 +1155,13 @@ function populateForm(settings) {
       elements.shadowBiasClampVal.textContent = clampVal.toFixed(3);
     }
   }
-  if (elements.frameRateMode) elements.frameRateMode.value = settings.FrameRateMode || "30";
+  if (elements.frameRateMode) elements.frameRateMode.value = settings.FrameRateMode || "60";
   if (elements.renderingPath) {
     const rp = settings.RenderingPath || "Vulkan";
     elements.renderingPath.value = (rp === "Vulkan_FSI") ? "Vulkan" : rp;
   }
   updateShadowBiasVisibility();
-  if (elements.upscaler) elements.upscaler.value = settings.Upscaler || "bilinear";
+  if (elements.upscaler) elements.upscaler.value = settings.Upscaler || "fsr";
   if (elements.casSharpness) {
     const casVal = Math.min(1.0, Math.max(0.0, safeFloat(settings.CasSharpness, 0.0)));
     elements.casSharpness.value = casVal.toFixed(2);
@@ -1060,7 +1177,7 @@ function populateForm(settings) {
     }
   }
   updateUpscalerVisibility();
-  if (elements.postEffect) elements.postEffect.value = settings.PostEffect || "dedither_fxaa";
+  if (elements.postEffect) elements.postEffect.value = settings.PostEffect || "fxaa";
   if (elements.deDitherStrength) {
     const strength = Math.min(1.0, Math.max(0.0, safeFloat(settings.DeDitherStrength, 0.85)));
     elements.deDitherStrength.value = strength.toFixed(2);
@@ -1070,8 +1187,8 @@ function populateForm(settings) {
   }
   if (elements.foliageAlphaMode) {
     const validModes = ["solid", "smooth", "lush", "original"];
-    const mode = String(settings.FoliageAlphaMode || "solid").toLowerCase();
-    elements.foliageAlphaMode.value = validModes.includes(mode) ? mode : "solid";
+    const mode = String(settings.FoliageAlphaMode || "lush").toLowerCase();
+    elements.foliageAlphaMode.value = validModes.includes(mode) ? mode : "lush";
   }
   updateDeDitherVisibility();
   if (elements.vsync) elements.vsync.checked = settings.VSync ?? true;
@@ -1121,7 +1238,7 @@ function populateForm(settings) {
     }
   }
   if (elements.drawDistanceScale) {
-    const targetDist = Math.min(3.0, Math.max(0.5, safeFloat(settings.DrawDistanceScale, 3.0)));
+    const targetDist = Math.min(3.0, Math.max(0.5, safeFloat(settings.DrawDistanceScale, 1.0)));
     elements.drawDistanceScale.value = targetDist.toFixed(2);
     if (elements.drawDistanceScaleVal) {
       elements.drawDistanceScaleVal.textContent = targetDist.toFixed(2) + "x";
@@ -1138,7 +1255,7 @@ function populateForm(settings) {
     }
   }
   if (elements.depthOfFieldMode) {
-    elements.depthOfFieldMode.value = settings.DepthOfFieldMode === "native" ? "native" : "bokeh";
+    elements.depthOfFieldMode.value = settings.DepthOfFieldMode === "bokeh" ? "bokeh" : "native";
   }
   if (elements.pauseDistortion) elements.pauseDistortion.checked = settings.PauseDistortion ?? true;
   if (elements.bloomIntensity) {
@@ -1152,7 +1269,7 @@ function populateForm(settings) {
     }
   }
   if (elements.fogIntensity) {
-    const fogVal = safeFloat(settings.FogIntensity, 0.80);
+    const fogVal = safeFloat(settings.FogIntensity, 1.0);
     const clampedFog = Math.min(1.0, Math.max(0.0, fogVal));
     elements.fogIntensity.value = clampedFog.toFixed(2);
     if (elements.fogIntensityVal) {
@@ -1176,24 +1293,24 @@ function readForm() {
     WindowSize: elements.windowSize?.value || "1280x720",
     Fullscreen: elements.fullscreen ? elements.fullscreen.value === "true" : false,
     RenderScale: safeInt(elements.renderScale?.value, 1),
-    ShadowScale: safeInt(elements.shadowScale?.value, 2),
-    ShadowPcfMode: elements.shadowPcfMode?.value || currentSettings.ShadowPcfMode || "soft",
-    ShadowReceiverBias: elements.shadowReceiverBias ? elements.shadowReceiverBias.checked : (currentSettings.ShadowReceiverBias ?? true),
+    ShadowScale: safeInt(elements.shadowScale?.value, 1),
+    ShadowPcfMode: elements.shadowPcfMode?.value || currentSettings.ShadowPcfMode || "bilinear",
+    ShadowReceiverBias: elements.shadowReceiverBias ? elements.shadowReceiverBias.checked : (currentSettings.ShadowReceiverBias ?? false),
     ShadowTwoSided: elements.shadowTwoSided ? elements.shadowTwoSided.checked : (currentSettings.ShadowTwoSided ?? false),
-    ShadowTexelSnap: elements.shadowTexelSnap ? elements.shadowTexelSnap.checked : (currentSettings.ShadowTexelSnap ?? true),
+    ShadowTexelSnap: elements.shadowTexelSnap ? elements.shadowTexelSnap.checked : (currentSettings.ShadowTexelSnap ?? false),
     ShadowSssmMode: elements.shadowSssmMode?.value || currentSettings.ShadowSssmMode || "auto",
     ShadowSlopeBias: elements.shadowSlopeBias ? safeFloat(elements.shadowSlopeBias.value, 0.0) : safeFloat(currentSettings.ShadowSlopeBias, 0.0),
     ShadowConstantBias: elements.shadowConstantBias ? safeFloat(elements.shadowConstantBias.value, 0.0) : safeFloat(currentSettings.ShadowConstantBias, 0.0),
     ShadowBiasClamp: elements.shadowBiasClamp ? safeFloat(elements.shadowBiasClamp.value, 0.0) : safeFloat(currentSettings.ShadowBiasClamp, 0.0),
     RenderingPath: elements.renderingPath?.value || "Vulkan",
-    FrameRateMode: elements.frameRateMode?.value || "30",
+    FrameRateMode: elements.frameRateMode?.value || "60",
     VSync: elements.vsync ? elements.vsync.checked : true,
     PresentDither: elements.presentDither ? elements.presentDither.checked : false,
     WindowFps: elements.windowFps ? elements.windowFps.checked : false,
-    PostEffect: elements.postEffect?.value || "dedither_fxaa",
+    PostEffect: elements.postEffect?.value || "fxaa",
     DeDitherStrength: elements.deDitherStrength ? safeFloat(elements.deDitherStrength.value, 0.85) : safeFloat(currentSettings.DeDitherStrength, 0.85),
-    FoliageAlphaMode: elements.foliageAlphaMode?.value || currentSettings.FoliageAlphaMode || "solid",
-    Upscaler: elements.upscaler?.value || "bilinear",
+    FoliageAlphaMode: elements.foliageAlphaMode?.value || currentSettings.FoliageAlphaMode || "lush",
+    Upscaler: elements.upscaler?.value || "fsr",
     CasSharpness: elements.casSharpness ? safeFloat(elements.casSharpness.value, 0.0) : safeFloat(currentSettings.CasSharpness, 0.0),
     FsrReduction: elements.fsrReduction ? safeFloat(elements.fsrReduction.value, 0.0) : safeFloat(currentSettings.FsrReduction, 0.0),
     SkipIntroLogos: elements.skipIntroLogos ? elements.skipIntroLogos.checked : false,
@@ -1211,14 +1328,14 @@ function readForm() {
     AnimSpeedFix: elements.animSpeedFix ? elements.animSpeedFix.checked : false,
     DtSmoothing: elements.dtSmoothing ? elements.dtSmoothing.checked : true,
     FovScale: safeFloat(elements.fovScale?.value, 1.0),
-    DrawDistanceScale: safeFloat(elements.drawDistanceScale?.value, 3.0),
+    DrawDistanceScale: safeFloat(elements.drawDistanceScale?.value, 1.0),
     DepthOfField: elements.depthOfFieldIntensity ? safeFloat(elements.depthOfFieldIntensity.value, 0.40) > 0.001 : true,
     DepthOfFieldIntensity: elements.depthOfFieldIntensity ? safeFloat(elements.depthOfFieldIntensity.value, 0.40) : safeFloat(currentSettings.DepthOfFieldIntensity, 0.40),
-    DepthOfFieldMode: elements.depthOfFieldMode?.value === "native" ? "native" : "bokeh",
+    DepthOfFieldMode: elements.depthOfFieldMode?.value === "bokeh" ? "bokeh" : "native",
     PauseDistortion: elements.pauseDistortion ? elements.pauseDistortion.checked : true,
     Bloom: elements.bloomIntensity ? safeFloat(elements.bloomIntensity.value, 0.80) > 0.001 : true,
     BloomIntensity: elements.bloomIntensity ? safeFloat(elements.bloomIntensity.value, 0.80) : safeFloat(currentSettings.BloomIntensity, 0.80),
-    FogIntensity: elements.fogIntensity ? safeFloat(elements.fogIntensity.value, 0.80) : safeFloat(currentSettings.FogIntensity, 0.80),
+    FogIntensity: elements.fogIntensity ? safeFloat(elements.fogIntensity.value, 1.0) : safeFloat(currentSettings.FogIntensity, 1.0),
     TepeuAmbientVfx: elements.tepeuAmbientVfx ? elements.tepeuAmbientVfx.checked : (currentSettings.TepeuAmbientVfx ?? true),
     Tyndall: elements.tyndallEnabled ? elements.tyndallEnabled.checked : (currentSettings.Tyndall ?? true),
     DevMode: !!isDevModeCached,
@@ -1259,7 +1376,8 @@ async function updateGameStatus() {
         elements.setupWarningBanner.classList.remove("hidden");
         elements.tabBuildIndicator.classList.remove("hidden");
 
-        elements.btnLaunch.disabled = false;
+        elements.btnLaunch.disabled = true;
+        elements.btnLaunch.classList.add("opacity-50");
         elements.btnLaunchText.textContent = "SETUP GAME FIRST";
       }
 
@@ -1284,10 +1402,15 @@ async function updateGameStatus() {
         elements.chkCompileBinary.checked = false;
       }
 
+      updateSetupLockUI();
       updateSetupStepperUI();
+      if (!status.isReady && elements.tabBuild?.classList.contains("hidden")) {
+        switchTab("build");
+      }
     }
   } catch (err) {
     console.warn("Failed to check game status:", err);
+    updateSetupLockUI();
   }
 }
 
@@ -2103,19 +2226,19 @@ function detectActiveGraphicsPreset(settings) {
     const v = preset.values;
     if (
       safeInt(settings.RenderScale, 1) === v.RenderScale &&
-      String(settings.FrameRateMode || "30") === v.FrameRateMode &&
-      String(settings.Upscaler || "bilinear").toLowerCase() === v.Upscaler &&
-      String(settings.PostEffect || "dedither_fxaa") === v.PostEffect &&
-      String(settings.FoliageAlphaMode || "solid").toLowerCase() === v.FoliageAlphaMode &&
+      String(settings.FrameRateMode || "60") === v.FrameRateMode &&
+      String(settings.Upscaler || "fsr").toLowerCase() === v.Upscaler &&
+      String(settings.PostEffect || "fxaa") === v.PostEffect &&
+      String(settings.FoliageAlphaMode || "lush").toLowerCase() === v.FoliageAlphaMode &&
       near(settings.DrawDistanceScale, v.DrawDistanceScale) &&
       near(settings.DepthOfFieldIntensity, v.DepthOfFieldIntensity) &&
-      (settings.DepthOfFieldMode === "native" ? "native" : "bokeh") === v.DepthOfFieldMode &&
+      (settings.DepthOfFieldMode === "bokeh" ? "bokeh" : "native") === v.DepthOfFieldMode &&
       near(settings.BloomIntensity, v.BloomIntensity) &&
       near(settings.FogIntensity, v.FogIntensity) &&
-      safeInt(settings.ShadowScale, 2) === v.ShadowScale &&
-      String(settings.ShadowPcfMode || "soft").toLowerCase() === v.ShadowPcfMode &&
-      Boolean(settings.ShadowReceiverBias ?? true) === v.ShadowReceiverBias &&
-      Boolean(settings.ShadowTexelSnap ?? true) === v.ShadowTexelSnap &&
+      safeInt(settings.ShadowScale, 1) === v.ShadowScale &&
+      String(settings.ShadowPcfMode || "bilinear").toLowerCase() === v.ShadowPcfMode &&
+      Boolean(settings.ShadowReceiverBias ?? false) === v.ShadowReceiverBias &&
+      Boolean(settings.ShadowTexelSnap ?? false) === v.ShadowTexelSnap &&
       String(settings.ShadowSssmMode || "auto").toLowerCase() === v.ShadowSssmMode
     ) {
       return key;
@@ -2332,6 +2455,12 @@ document.addEventListener("input", (e) => {
 if (elements.renderingPath) {
   elements.renderingPath.addEventListener("change", () => {
     updateShadowBiasVisibility();
+  });
+}
+
+if (elements.fullscreen) {
+  elements.fullscreen.addEventListener("change", () => {
+    updateDisplayModeState();
   });
 }
 
@@ -2805,7 +2934,7 @@ function applyDevModeUI(enabled) {
     const fallbacks = [
       { el: elements.frameRateMode, fallback: "60" },
       { el: elements.renderingPath, fallback: "Vulkan" },
-      { el: elements.postEffect, fallback: "dedither_fxaa" },
+      { el: elements.postEffect, fallback: "fxaa" },
     ];
     for (const { el, fallback } of fallbacks) {
       if (!el) continue;
@@ -3600,13 +3729,12 @@ async function init() {
   const initialDev = Boolean(currentSettings.DevMode || backendDev);
 
   initCustomSelects();
+  await detectScreenResolution();
   populateForm(currentSettings);
   await loadAvailableLanguages(currentSettings.Language, currentSettings.AudioLanguage);
   applyDevModeUI(initialDev);
   await updateGameStatus();
-  if (!gameStatus?.isReady) {
-    switchTab("build");
-  }
+  switchTab(gameStatus?.isReady ? "graphics" : "build");
   await loadSaveProfiles();
   await updateShaderCacheInfo();
   await updateMaximizeIcon();

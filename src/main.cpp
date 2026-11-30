@@ -7,8 +7,8 @@
 REXCVAR_DEFINE_BOOL(majin_record_performance, true, "Diagnostics",
                     "Enable local guest-frame CSV recording (no automatic upload)");
 
-REXCVAR_DEFINE_BOOL(majin_window_fps, false, "Diagnostics",
-                    "Show live guest FPS in the window title only");
+REXCVAR_DEFINE_BOOL(majin_window_fps, false, "Graphics",
+                    "Show a compact live FPS overlay in the top-right corner of the game");
 
 REXCVAR_DEFINE_BOOL(majin_auto_capture, false, "Diagnostics",
                     "Enable automated benchmark frame captures at 7s, 11s, 15s (developer only)");

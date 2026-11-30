@@ -215,7 +215,7 @@
 <button
             id="tabBtnGraphics"
             type="button"
-            class="nav-btn nav-btn-active"
+            class="nav-btn"
           >
             <svg
               class="w-5 h-5 shrink-0"
@@ -397,7 +397,7 @@
           <!-- ========================================== -->
           <!-- TAB 1: GRAPHICS                            -->
           <!-- ========================================== -->
-          <div id="tabGraphics" class="tab-content-active">
+          <div id="tabGraphics" class="hidden">
             <!-- Missing Game Data Warning Banner -->
             <div
               id="setupWarningBanner"
@@ -550,7 +550,10 @@
 
                 <div class="grid grid-cols-2 gap-3">
                   <div>
-                    <label class="block text-xs text-slate-300 mb-1"
+                    <label
+                      id="windowSizeLabel"
+                      for="windowSize"
+                      class="block text-xs text-slate-300 mb-1 transition-colors duration-150"
                       >Window Size</label
                     >
                     <select
@@ -652,8 +655,7 @@
                     </label>
                     <label
                       for="windowFps"
-                      class="hidden flex items-center space-x-1.5 cursor-pointer"
-                      data-dev-only
+                      class="flex items-center space-x-1.5 cursor-pointer"
                     >
                       <input
                         type="checkbox"
@@ -662,8 +664,8 @@
                       />
                       <span
                         class="text-xs text-slate-300 truncate"
-                        title="Show Live Guest FPS in Window Title (majin_window_fps)"
-                        >Window Title FPS</span
+                        title="Show a compact live FPS counter in the top-right corner of the game (majin_window_fps)"
+                        >FPS Overlay</span
                       >
                     </label>
                   </div>

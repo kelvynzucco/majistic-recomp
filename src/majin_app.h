@@ -389,14 +389,13 @@ class MajinApp : public rex::ReXApp {
         CaptureFrame("capture_" + backend + "_" + std::to_string(capture_ticks / 2) + "s.bmp");
       }
     }
-    if (window()->IsFullscreen()) {
-      window()->SetTitle("Majistic Recomp");
-      return;
+    window()->SetTitle("Majistic Recomp");
+    SyncFpsOverlay();
+    if (fps_overlay_ && !ingame_menu_open_.load(std::memory_order_acquire) &&
+        runtime() && runtime()->graphics_system() &&
+        runtime()->graphics_system()->presenter()) {
+      runtime()->graphics_system()->presenter()->RequestUIPaintFromUIThread();
     }
-    const int64_t fps = rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFps);
-    const int64_t sample = rex::perf::GetSnapshotCounter(rex::perf::CounterId::kFrameTimeUs);
-    const auto text = sample > 0 ? std::to_string(IsIconic(title_window_) ? 0 : fps) : "...";
-    window()->SetTitle("Majistic Recomp | " + text + " FPS");
   }
 
   void FitDecoratedWindow(HWND hwnd) {
@@ -413,12 +412,41 @@ class MajinApp : public rex::ReXApp {
         !GetWindowRect(hwnd, &outer) || !GetClientRect(hwnd, &client)) return;
     const int frame_w = (outer.right - outer.left) - (client.right - client.left);
     const int frame_h = (outer.bottom - outer.top) - (client.bottom - client.top);
-    const auto fit = majin::FitWindowClient(client.right, client.bottom,
-        monitor.rcWork.right - monitor.rcWork.left,
-        monitor.rcWork.bottom - monitor.rcWork.top, frame_w, frame_h);
+    const int mon_w = monitor.rcMonitor.right - monitor.rcMonitor.left;
+    const int mon_h = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
+    const int work_w = monitor.rcWork.right - monitor.rcWork.left;
+    const int work_h = monitor.rcWork.bottom - monitor.rcWork.top;
+
+    int req_w = client.right;
+    int req_h = client.bottom;
+    try {
+      const auto rw = rex::cvar::GetFlagByName("window_width");
+      const auto rh = rex::cvar::GetFlagByName("window_height");
+      if (!rw.empty()) req_w = std::stoi(rw);
+      if (!rh.empty()) req_h = std::stoi(rh);
+    } catch (...) {
+    }
+
+    // When the requested windowed size matches (or exceeds) the monitor's Windows
+    // resolution, open maximized inside the work area so the taskbar stays visible.
+    if (req_w >= mon_w || req_h >= mon_h || (req_w >= work_w && req_h >= work_h)) {
+      const auto restored = majin::FitWindowClient(
+          std::min(req_w, 1280), std::min(req_h, 720), work_w, work_h, frame_w, frame_h);
+      const int rw_px = restored.width + frame_w;
+      const int rh_px = restored.height + frame_h;
+      const int rx = monitor.rcWork.left + (work_w - rw_px) / 2;
+      const int ry = monitor.rcWork.top + (work_h - rh_px) / 2;
+      SetWindowPos(hwnd, nullptr, rx, ry, rw_px, rh_px, SWP_NOZORDER | SWP_NOACTIVATE);
+      ShowWindow(hwnd, SW_MAXIMIZE);
+      REXLOG_INFO("[Majin window] mode=windowed maximized=true requested={}x{} monitor={}x{} work={}x{}; taskbar preserved",
+                  req_w, req_h, mon_w, mon_h, work_w, work_h);
+      return;
+    }
+
+    const auto fit = majin::FitWindowClient(req_w, req_h, work_w, work_h, frame_w, frame_h);
     const int width = fit.width + frame_w, height = fit.height + frame_h;
-    const int x = monitor.rcWork.left + ((monitor.rcWork.right - monitor.rcWork.left) - width) / 2;
-    const int y = monitor.rcWork.top + ((monitor.rcWork.bottom - monitor.rcWork.top) - height) / 2;
+    const int x = monitor.rcWork.left + (work_w - width) / 2;
+    const int y = monitor.rcWork.top + (work_h - height) / 2;
     SetWindowPos(hwnd, nullptr, x, y, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
     REXLOG_INFO("[Majin window] mode=windowed client={}x{} decorated=true; native minimize/maximize/close enabled", fit.width, fit.height);
   }
@@ -466,6 +494,10 @@ class MajinApp : public rex::ReXApp {
 
   rex::ui::ImGuiDrawer* imgui_drawer_ = nullptr;
   std::unique_ptr<majin::InGameMenuDialog> ingame_menu_;
+  std::unique_ptr<majin::FpsOverlayDialog> fps_overlay_;
+  std::unique_ptr<rex::ui::ImmediateTexture> prompts_atlas_texture_;
+  bool prompts_atlas_load_attempted_ = false;
+  std::atomic<bool> shutting_down_{false};
   std::atomic<bool> ingame_menu_open_{false};
   std::atomic<bool> ui_gamepad_poll_active_{false};
   bool input_blocker_held_ = false;
@@ -730,7 +762,11 @@ class MajinApp : public rex::ReXApp {
   }
 
   void OpenInGameMenu() {
-    if (!imgui_drawer_ || ingame_menu_) return;
+    if (!imgui_drawer_ || ingame_menu_ || shutting_down_.load(std::memory_order_acquire)) return;
+    if (!prompts_atlas_load_attempted_ && immediate_drawer()) {
+      prompts_atlas_load_attempted_ = true;
+      prompts_atlas_texture_ = majin::CreatePromptsAtlasTexture(immediate_drawer());
+    }
     ingame_menu_open_.store(true, std::memory_order_release);
     majin::SetCutsceneMenuOpen(true);
     rex::input::mnk::SetMouseLookActive(false);
@@ -743,22 +779,57 @@ class MajinApp : public rex::ReXApp {
       input_sys->AddUIInputBlocker();
       input_blocker_held_ = true;
     }
+    // Always defer dialog destruction out of InGameMenuDialog::OnDraw() so
+    // ImGuiDialog::Draw() and ImGui::Render() never touch a freed dialog or
+    // in-flight draw state.
     ingame_menu_ = std::make_unique<majin::InGameMenuDialog>(
         imgui_drawer_,
-        [this] { CloseInGameMenu(); },
         [this] {
-          CloseInGameMenu();
+          app_context().CallInUIThreadDeferred([this] {
+            if (!shutting_down_.load(std::memory_order_acquire)) {
+              CloseInGameMenu();
+            }
+          });
+        },
+        [this] {
+          app_context().CallInUIThreadDeferred([this] {
+            if (shutting_down_.load(std::memory_order_acquire)) return;
+            CloseInGameMenu();
 #if defined(_WIN32)
-          StopTitleTimer();
+            StopTitleTimer();
 #endif
-          if (window()) window()->RequestClose();
+            if (window()) window()->RequestClose();
+          });
         },
         [this] {
           if (runtime() && runtime()->graphics_system()) {
             runtime()->graphics_system()->ClearCaches();
           }
         },
-        immediate_drawer());
+        prompts_atlas_texture_.get());
+  }
+
+  void SyncFpsOverlay() {
+    if (!imgui_drawer_) return;
+    const bool enabled = rex::cvar::Query<bool>("majin_window_fps");
+    if (enabled && !fps_overlay_) {
+      fps_overlay_ = std::make_unique<majin::FpsOverlayDialog>(
+          imgui_drawer_, [this]() { return ingame_menu_open_.load(std::memory_order_acquire); });
+#if defined(_WIN32)
+      using PfnSetContinuous = void (*)(const void*, bool);
+      static PfnSetContinuous pfn_set_continuous = []() -> PfnSetContinuous {
+        HMODULE mod = GetModuleHandleA("rexruntime.dll");
+        return mod ? reinterpret_cast<PfnSetContinuous>(
+                         GetProcAddress(mod, "rexui_SetDialogContinuousRepaint"))
+                   : nullptr;
+      }();
+      if (pfn_set_continuous) {
+        pfn_set_continuous(fps_overlay_.get(), false);
+      }
+#endif
+    } else if (!enabled && fps_overlay_) {
+      fps_overlay_.reset();
+    }
   }
 
   void CloseInGameMenu() {
@@ -774,10 +845,14 @@ class MajinApp : public rex::ReXApp {
       input_sys->RemoveUIInputBlocker();
       input_blocker_held_ = false;
     }
+    SyncFpsOverlay();
   }
 
   void OnShutdown() override {
+    shutting_down_.store(true, std::memory_order_release);
     CloseInGameMenu();
+    fps_overlay_.reset();
+    prompts_atlas_texture_.reset();
     majin::SetCutsceneInputSystem(nullptr);
     majin::SetCutsceneWindow(nullptr);
     majin::SetCutsceneMenuOpen(false);
@@ -785,6 +860,7 @@ class MajinApp : public rex::ReXApp {
 
   void OnCreateDialogs(rex::ui::ImGuiDrawer* drawer) override {
     imgui_drawer_ = drawer;
+    SyncFpsOverlay();
     rex::ui::RegisterBind("bind_in_game_menu", "F1", "Toggle Majistic In-Game Settings", [this] {
       ToggleInGameMenu();
     });

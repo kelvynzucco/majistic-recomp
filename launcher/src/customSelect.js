@@ -6,6 +6,8 @@
 
 const BTN_CLASS =
   "w-full h-[34px] flex items-center justify-between gap-2 bg-darkControl rounded-lg px-3 text-xs text-slate-200 text-left focus:outline-none cursor-pointer transition-colors duration-150 hover:bg-slate-800/80";
+const BTN_CLASS_DISABLED =
+  "w-full h-[34px] flex items-center justify-between gap-2 bg-darkControl/50 rounded-lg px-3 text-xs text-slate-500 text-left focus:outline-none cursor-not-allowed opacity-60 transition-colors duration-150";
 const LIST_CLASS =
   "fixed z-[9999] overflow-y-auto bg-darkCard/95 backdrop-blur-md rounded-xl shadow-2xl py-1 text-xs select-none";
 
@@ -85,6 +87,13 @@ function enhance(select) {
   function refresh() {
     const opt = select.options[select.selectedIndex];
     renderOptionContent(label, opt);
+    const isDisabled = !!select.disabled;
+    btn.disabled = isDisabled;
+    btn.className = isDisabled ? BTN_CLASS_DISABLED : BTN_CLASS;
+    arrow.classList.toggle("opacity-40", isDisabled);
+    if (isDisabled && list) {
+      closeOpen(true);
+    }
   }
 
   function close(immediate = false) {
@@ -117,6 +126,7 @@ function enhance(select) {
   }
 
   function open() {
+    if (select.disabled) return;
     closeOpen(true);
     list = document.createElement("div");
     list.className = LIST_CLASS;
@@ -167,8 +177,8 @@ function enhance(select) {
     if (e.key === "Escape") closeOpen();
   });
 
-  // Keep label in sync when code sets value / selectedIndex programmatically.
-  for (const prop of ["value", "selectedIndex"]) {
+  // Keep label and disabled state in sync when code mutates the underlying <select>.
+  for (const prop of ["value", "selectedIndex", "disabled"]) {
     const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
     Object.defineProperty(select, prop, {
       configurable: true,

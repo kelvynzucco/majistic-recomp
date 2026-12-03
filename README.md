@@ -8,11 +8,16 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20x64-0078D6.svg)]()
+[![Nintendo Switch](https://img.shields.io/badge/Nintendo%20Switch-majistic--nx-E60012.svg)](https://github.com/kelvynzucco/majistic-nx)
 [![C++23](https://img.shields.io/badge/Standard-C%2B%2B23-00599C.svg)]()
 [![Vulkan](https://img.shields.io/badge/Graphics-Vulkan-E62117.svg)]()
 [![Direct3D 12](https://img.shields.io/badge/Direct3D%2012-Deprecated%20%2F%20Unsupported-64748b.svg)]()
 
 Early Prototype (WIP) · Native C++23 · Vulkan Renderer · 30 / 60 / Uncapped FPS · Custom Launcher & In-Game Overlay
+
+<br>
+
+<a href="https://buymeacoffee.com/majistic"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="42"></a>
 
 </div>
 
@@ -41,6 +46,10 @@ Early Prototype (WIP) · Native C++23 · Vulkan Renderer · 30 / 60 / Uncapped F
 ## Overview
 
 **Majistic Recomp** is an open-source static recompilation of the classic 2010 action-adventure game **Majin and the Forsaken Kingdom** (originally developed by Game Republic and published by Bandai Namco for the Xbox 360). It translates original PowerPC machine code into native, optimized C++23, running on modern Windows x64 hardware via the **ReIGlue / ReXGlue SDK** with a dedicated **Vulkan** graphics runtime derived from Xenia and Forza Horizon 1: ReImagined.
+
+> [!TIP]
+> **LOOKING FOR THE NINTENDO SWITCH VERSION?**
+> Check out **[majistic-nx](https://github.com/kelvynzucco/majistic-nx)** — the dedicated Nintendo Switch port of Majistic Recomp!
 
 > [!NOTE]
 > **GRAPHICS BACKEND SUPPORT (VULKAN ONLY FOR NOW):**
@@ -253,6 +262,14 @@ RTSS keeps working normally inside the game; the exclusions only affect the laun
 - **[ReXGlue Project](https://github.com/rexglue/rexglue-sdk) & [Xenia Project](https://github.com/xenia-project/xenia):** Static recompilation toolkit, PowerPC intermediate representation, and Xbox 360 Xenos GPU emulation architecture.
 - **[Kenney.nl Input Prompts](https://kenney.nl/assets/input-prompts):** Public domain (CC0) controller, keyboard, and mouse vector/sprite prompts used in the Desktop Launcher and embedded inside the In-Game ImGui Settings Overlay (license preserved in [`LICENSES/dependencies/kenney-input-prompts/LICENSE.txt`](LICENSES/dependencies/kenney-input-prompts/LICENSE.txt)).
 - **Game Republic & Bandai Namco:** The original developers and publishers of this classic game.
+
+---
+
+## Support the Project
+
+If you enjoy **Majistic Recomp** or **majistic-nx** and would like to support ongoing research and development:
+
+<a href="https://buymeacoffee.com/majistic"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" height="42"></a>
 
 ---
 
